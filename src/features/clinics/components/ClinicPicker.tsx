@@ -1,8 +1,10 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactElement } from "react";
 
+import { Avatar } from "@/components/shared/Avatar";
 import { Notice } from "@/components/shared/Notice";
 import { selectClinicAction } from "@/features/clinics/actions/clinic.actions";
 import { useActionRunner } from "@/hooks/useActionRunner";
@@ -24,10 +26,14 @@ export function ClinicPicker({ clinics }: ClinicPickerProps): ReactElement {
               type="button"
               disabled={isPending}
               onClick={() => run(() => selectClinicAction({ clinicId: clinic.id }), () => router.push("/app/dashboard"))}
-              className="w-full cursor-pointer rounded-lg border border-control px-4 py-3 text-start hover:bg-background disabled:opacity-60"
+              className="group flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-control/60 p-3 text-start transition duration-200 hover:-translate-y-0.5 hover:border-secondary hover:shadow-lift disabled:opacity-60"
             >
-              <span className="block font-medium">{clinic.name}</span>
-              <span className="text-xs text-muted">{clinic.roleName}</span>
+              <Avatar name={clinic.name} className="rounded-xl" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{clinic.name}</span>
+                <span className="text-xs text-muted">{clinic.roleName}</span>
+              </span>
+              <ArrowRight aria-hidden="true" size={18} className="text-secondary transition-transform group-hover:translate-x-1" />
             </button>
           </li>
         ))}

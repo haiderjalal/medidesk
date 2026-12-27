@@ -1,3 +1,4 @@
+import { Smartphone } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { ReactElement } from "react";
@@ -24,7 +25,7 @@ export default async function TwoStepPage({ searchParams }: { searchParams: Sear
   return (
     <>
       <IdleSignOut />
-      <AuthCard title="Enter your code" description="Open your authenticator app to find it.">
+      <AuthCard icon={Smartphone} title="Enter your code" description="Open your authenticator app to find it.">
         <CodeForm
           authenticators={authenticators.map(({ id, createdAt }, index) => ({ id, label: `Authenticator ${index + 1}, added ${formatDate(createdAt, DEFAULT_TIMEZONE)}` }))}
           next={next}

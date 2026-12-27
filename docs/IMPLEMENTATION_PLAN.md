@@ -20,6 +20,7 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md)
 | Doctor profile, locations and specialties screens | Built; forms and database rules tested, **screens untested with real data** |
 | Idle sign-out after 30 minutes, signed-in devices (R12) | Built; **untested against real Supabase Auth** |
 | Component tests | Clinic setup, two-step and idle sign-out |
+| Visual redesign | Applied to every existing page. Later phases reuse its components |
 | End-to-end tests | Not started; need a development project |
 
 Decisions applied: Q1 (self-signup with trial), Q2 (read-only when lapsed), Q4 (merged `CLAUDE.md`). **Q3, the Supabase project, is still open and blocks the rest of Phase 1.**

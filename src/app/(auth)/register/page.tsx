@@ -13,7 +13,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Sea
   const next = safeRedirectPath(firstValue((await searchParams).next)) ?? "";
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
   return (
-    <AuthCard title="Create an account" footer={<>Already registered? <Link className="text-primary underline" href={loginHref}>Sign in</Link></>}>
+    <AuthCard title="Create your account" description="Start with a free trial for your clinic." footer={<>Already registered? <Link className="link" href={loginHref}>Sign in</Link></>}>
       <RegisterForm next={next} />
     </AuthCard>
   );

@@ -5,6 +5,7 @@ import { useState, useTransition, type ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/disclosure";
 import { startSetupAction } from "@/features/authentication/actions/twoStep.actions";
 import { CodeForm } from "@/features/authentication/components/CodeForm";
 import type { NewAuthenticator } from "@/features/authentication/services/twoStep.service";
@@ -34,11 +35,10 @@ export function AuthenticatorSetup({ isFirst }: { isFirst: boolean }): ReactElem
   return (
     <div className="space-y-4">
       <p>Scan this with an authenticator app such as Google Authenticator or Microsoft Authenticator.</p>
-      <Image unoptimized src={setup.qrCode} alt="QR code for your authenticator app" width={200} height={200} className="mx-auto rounded-lg border border-line bg-white p-2" />
-      <details>
-        <summary className="cursor-pointer text-primary">Cannot scan it?</summary>
-        <p className="mt-2">Enter this key in the app: <span className="font-mono break-all select-all">{setup.secret}</span></p>
-      </details>
+      <Image unoptimized src={setup.qrCode} alt="QR code for your authenticator app" width={200} height={200} className="mx-auto rounded-2xl border border-line bg-white p-2" />
+      <Disclosure label="Cannot scan it?">
+        <p>Enter this key in the app: <span className="font-mono break-all select-all">{setup.secret}</span></p>
+      </Disclosure>
       <CodeForm authenticators={[{ id: setup.factorId, label: "New authenticator" }]} next="/account/security?saved=1" submitLabel="Turn on" />
     </div>
   );

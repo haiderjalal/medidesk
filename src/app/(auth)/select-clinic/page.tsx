@@ -1,3 +1,4 @@
+import { Hospital } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -18,14 +19,14 @@ export default async function SelectClinicPage(): Promise<ReactElement> {
   return (
     <>
       <IdleSignOut />
-      <AuthCard title="Choose a clinic">
+      <AuthCard icon={Hospital} title="Choose a clinic">
         {memberships.length > 0 ? (
           <ClinicPicker clinics={memberships.map(({ clinic, role }) => ({ ...clinic, roleName: role.name }))} />
         ) : (
           <StateMessage title="You do not belong to a clinic yet" />
         )}
-        <p className="mt-4"><Link className="text-primary underline" href="/onboarding">Set up another clinic</Link></p>
-        {isAdmin ? <p className="mt-2"><Link className="text-primary underline" href="/platform/clinics">Open platform administration</Link></p> : null}
+        <p className="mt-4"><Link className="link" href="/onboarding">Set up another clinic</Link></p>
+        {isAdmin ? <p className="mt-2"><Link className="link" href="/platform/clinics">Open platform administration</Link></p> : null}
       </AuthCard>
       <div className="text-center"><LogoutButton /></div>
     </>

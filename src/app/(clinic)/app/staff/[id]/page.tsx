@@ -1,5 +1,5 @@
+import { KeyRound, SlidersHorizontal, Stethoscope, UserRound } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { z } from "zod";
@@ -31,16 +31,15 @@ export default async function StaffMemberPage({ params }: { params: Promise<{ id
   const effects = new Map(overrides.map(({ key, effect }) => [key, effect]));
   return (
     <>
-      <Link className="text-primary underline" href="/app/staff">Back to staff</Link>
-      <PageHeader title={member.profiles.full_name || "Unnamed"} description={member.profiles.email ?? undefined} />
+      <PageHeader back={{ href: "/app/staff", label: "Back to staff" }} icon={UserRound} title={member.profiles.full_name || "Unnamed"} description={member.profiles.email ?? undefined} />
       {member.user_id === user.id ? (
-        <Card title="Access"><p>You cannot change your own access. Ask another owner.</p></Card>
+        <Card icon={KeyRound} title="Access"><p>You cannot change your own access. Ask another owner.</p></Card>
       ) : (
         <>
-          <Card title="Access">
+          <Card icon={KeyRound} title="Access">
             <MemberAccessForm key={member.role_id} clinicId={clinic.id} memberId={member.id} roleId={member.role_id} status={member.status} roles={roles.map(({ id: roleId, name }) => ({ id: roleId, name }))} />
           </Card>
-          <Card title="Individual permissions" description="Exceptions to the role, for this person only.">
+          <Card icon={SlidersHorizontal} accent="var(--color-lavender)" title="Individual permissions" description="Exceptions to the role, for this person only.">
             <PermissionOverrides
               clinicId={clinic.id}
               memberId={member.id}
@@ -49,7 +48,7 @@ export default async function StaffMemberPage({ params }: { params: Promise<{ id
           </Card>
         </>
       )}
-      <Card title="Doctor details">
+      <Card icon={Stethoscope} accent="var(--color-teal)" title="Doctor details">
         <DoctorProfileForm
           specialties={specialties}
           isDisabled={!clinic.isWritable}

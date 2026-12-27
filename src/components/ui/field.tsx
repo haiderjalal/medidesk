@@ -1,9 +1,9 @@
-import { useId, type ComponentProps, type ReactElement } from "react";
+import { useId, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-const CONTROL =
-  "w-full min-h-10 rounded-lg border border-control bg-surface px-3 text-sm aria-invalid:border-danger-text disabled:bg-background disabled:text-muted";
+export const CONTROL =
+  "w-full min-h-11 rounded-xl border border-control/70 bg-surface px-3.5 text-sm transition duration-200 hover:border-control focus:border-secondary focus:ring-4 focus:ring-secondary/15 focus:outline-none aria-invalid:border-danger-text aria-invalid:ring-danger/15 disabled:bg-background disabled:text-muted";
 
 interface FieldProps {
   label: string;
@@ -20,7 +20,7 @@ function useField({ hint, error }: FieldProps) {
 function FieldFrame({ id, label, hint, error, children }: FieldProps & { id: string; children: ReactElement }): ReactElement {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      <label htmlFor={id} className="block text-sm font-semibold">{label}</label>
       {children}
       {error ? (
         <p id={`${id}-error`} className="text-sm text-danger-text">{error}</p>
@@ -31,11 +31,14 @@ function FieldFrame({ id, label, hint, error, children }: FieldProps & { id: str
   );
 }
 
-export function TextField({ label, hint, error, className, ...props }: FieldProps & ComponentProps<"input">): ReactElement {
+export function TextField({ label, hint, error, className, adornment, ...props }: FieldProps & ComponentProps<"input"> & { adornment?: ReactNode }): ReactElement {
   const { id, control } = useField({ label, hint, error });
   return (
     <FieldFrame id={id} label={label} hint={hint} error={error}>
-      <input className={cn(CONTROL, className)} {...props} {...control} />
+      <div className="relative">
+        <input className={cn(CONTROL, adornment ? "pe-12" : undefined, className)} {...props} {...control} />
+        {adornment ? <div className="absolute inset-y-0 end-1 flex items-center">{adornment}</div> : null}
+      </div>
     </FieldFrame>
   );
 }
@@ -53,7 +56,7 @@ export function CheckboxField({ label, hint, ...props }: Omit<FieldProps, "error
   const id = useId();
   return (
     <div className="flex items-start gap-2.5">
-      <input id={id} type="checkbox" className="mt-0.5 size-4 accent-primary" aria-describedby={hint ? `${id}-hint` : undefined} {...props} />
+      <input id={id} type="checkbox" className="mt-0.5 size-4.5 shrink-0 accent-secondary" aria-describedby={hint ? `${id}-hint` : undefined} {...props} />
       <div>
         <label htmlFor={id} className="font-medium">{label}</label>
         {hint ? <p id={`${id}-hint`} className="text-xs text-muted">{hint}</p> : null}

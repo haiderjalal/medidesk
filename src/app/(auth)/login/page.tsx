@@ -15,7 +15,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const next = safeRedirectPath(firstValue(params.next)) ?? "";
   const registerHref = next ? `/register?next=${encodeURIComponent(next)}` : "/register";
   return (
-    <AuthCard title="Sign in" footer={<>New to MediDesk? <Link className="text-primary underline" href={registerHref}>Create an account</Link></>}>
+    <AuthCard title="Welcome back" description="Sign in to your clinic workspace." footer={<>New to MediDesk? <Link className="link" href={registerHref}>Create an account</Link></>}>
       <div className="space-y-4">
         {params.error ? <Notice tone="warning">That link has expired or was already used. Sign in, or request a new one.</Notice> : null}
         {params.reason === "idle" ? <Notice tone="warning">You were signed out because you were inactive.</Notice> : null}

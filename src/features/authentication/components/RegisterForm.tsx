@@ -5,6 +5,7 @@ import { useState, type ReactElement } from "react";
 import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
+import { PasswordField } from "@/components/ui/password-field";
 import { registerAction } from "@/features/authentication/actions/auth.actions";
 import { registerSchema } from "@/features/authentication/schemas/authSchemas";
 import { useActionForm } from "@/hooks/useActionForm";
@@ -26,7 +27,7 @@ export function RegisterForm({ next }: { next: string }): ReactElement {
       {formError ? <Notice tone="danger">{formError}</Notice> : null}
       <TextField label="Full name" autoComplete="name" error={errors.fullName?.message} {...form.register("fullName")} />
       <TextField label="Email" type="email" autoComplete="email" error={errors.email?.message} {...form.register("email")} />
-      <TextField label="Password" type="password" autoComplete="new-password" hint="At least 10 characters." error={errors.password?.message} {...form.register("password")} />
+      <PasswordField label="Password" autoComplete="new-password" hint="At least 10 characters." error={errors.password?.message} {...form.register("password")} />
       <Button type="submit" className="w-full" disabled={isPending}>{isPending ? "Creating account…" : "Create account"}</Button>
     </form>
   );

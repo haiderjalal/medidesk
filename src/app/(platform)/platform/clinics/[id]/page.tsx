@@ -1,5 +1,5 @@
+import { CalendarClock, Hospital, Power } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
 import { z } from "zod";
@@ -23,13 +23,12 @@ export default async function PlatformClinicPage({ params }: { params: Promise<{
   const [subscription] = clinic.subscriptions;
   return (
     <>
-      <Link className="text-primary underline" href="/platform/clinics">Back to clinics</Link>
-      <PageHeader title={clinic.name} description={[clinic.slug, clinic.city, clinic.email, clinic.phone].filter(Boolean).join(", ")} />
+      <PageHeader back={{ href: "/platform/clinics", label: "Back to clinics" }} icon={Hospital} title={clinic.name} description={[clinic.slug, clinic.city, clinic.email, clinic.phone].filter(Boolean).join(", ")} />
       <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Subscription" description={subscription ? `Status: ${subscription.status}. Ends ${formatDate(subscription.expires_at, DEFAULT_TIMEZONE)}.` : "No current subscription."}>
+        <Card icon={CalendarClock} accent="var(--color-amber)" title="Subscription" description={subscription ? `Status: ${subscription.status}. Ends ${formatDate(subscription.expires_at, DEFAULT_TIMEZONE)}.` : "No current subscription."}>
           <ExtendSubscriptionForm clinicId={clinic.id} />
         </Card>
-        <Card title="Status" description={clinic.status === "active" ? "The clinic is active. Suspending makes it read-only." : "The clinic is suspended and read-only."}>
+        <Card icon={Power} accent="var(--color-coral)" title="Status" description={clinic.status === "active" ? "The clinic is active. Suspending makes it read-only." : "The clinic is suspended and read-only."}>
           <ClinicStatusForm key={clinic.status} clinicId={clinic.id} status={clinic.status} />
         </Card>
       </div>
