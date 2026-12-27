@@ -92,7 +92,7 @@ Add a dependency only when it is needed.
 
 Clean, spacious, trustworthy medical SaaS. Clinical readability before decoration. Sidebar, top bar, breadcrumbs, search, notifications, user menu.
 
-Primary `#163B65`, Secondary `#2878C7`, Success `#16A085`, Warning `#F0A33A`, Danger `#DC6262`, Background `#F5F7FA`, Surface `#FFFFFF`. Success, warning and danger are fills only; use their darker text tokens for text. WCAG 2.1 AA. Use logical CSS properties so Urdu right-to-left works later.
+Primary `#163B65`, Secondary `#2878C7`, Success `#16A085`, Warning `#F0A33A`, Danger `#DC6262`, Background `#F5F7FA`, Surface `#FFFFFF`. Success, warning and danger are fills only; use their darker text tokens for text. Accents for specialties, icons and charts: lavender `#9277E8`, coral `#F07878`, amber `#F0A33A`, teal `#16A085`, electric `#4F9CF9`. Reuse the tokens and components described in `docs/ARCHITECTURE.md` section 12, including the floating medical background. WCAG 2.1 AA. Use logical CSS properties so Urdu right-to-left works later.
 
 ## Workflow
 

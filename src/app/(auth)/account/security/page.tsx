@@ -1,3 +1,4 @@
+import { MonitorSmartphone, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -25,7 +26,7 @@ export default async function AccountSecurityPage({ searchParams }: { searchPara
   return (
     <>
       <IdleSignOut />
-      <AuthCard title="Two-step sign-in" description="Asks for a code from your phone as well as your password.">
+      <AuthCard icon={ShieldCheck} title="Two-step sign-in" description="Asks for a code from your phone as well as your password.">
         <div className="space-y-5">
           {params.required && !isOn ? <Notice tone="warning">Platform administrators must turn this on before continuing.</Notice> : null}
           {params.saved && isOn ? <Notice tone="success">Authenticator added.</Notice> : null}
@@ -49,9 +50,10 @@ export default async function AccountSecurityPage({ searchParams }: { searchPara
         </div>
       </AuthCard>
       <AuthCard
+        icon={MonitorSmartphone}
         title="Signed-in devices"
         footer={
-          <Link className="text-primary underline" href="/start">
+          <Link className="link" href="/start">
             Back to your workspace
           </Link>
         }

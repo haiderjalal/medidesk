@@ -2,9 +2,19 @@
 
 @theme {
   --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-heading: var(--font-jakarta), var(--font-inter), system-ui, sans-serif;
+
   --color-primary: #163b65;
   --color-primary-hover: #0f2c4d;
   --color-secondary: #2878c7;
+  --color-electric: #4f9cf9;
+  --color-teal: #16a085;
+  --color-mint: #ddf7ee;
+  --color-lavender: #9277e8;
+  --color-coral: #f07878;
+  --color-amber: #f0a33a;
+
+  /* Fills and *-soft backgrounds are never text colours: use *-text for that. */
   --color-success: #16a085;
   --color-success-text: #0b6353;
   --color-success-soft: #e3f5f1;
@@ -14,28 +24,109 @@
   --color-danger: #dc6262;
   --color-danger-text: #a12b2b;
   --color-danger-soft: #fbeaea;
+
   --color-background: #f5f7fa;
   --color-surface: #ffffff;
-  --color-foreground: #16202c;
-  --color-muted: #55616f;
-  --color-line: #d9e0e8;
+  --color-foreground: #18283d;
+  --color-muted: #55647a;
+  --color-line: #e5eaf1;
   --color-control: #7b8896;
+
+  --shadow-card: 0 1px 2px rgb(22 59 101 / 0.04), 0 6px 20px -8px rgb(22 59 101 / 0.1);
+  --shadow-lift: 0 2px 4px rgb(22 59 101 / 0.05), 0 16px 32px -12px rgb(22 59 101 / 0.2);
+
+  /* Every stop is dark enough for white text. */
+  --background-image-brand: linear-gradient(120deg, #163b65, #2470bb);
+  --background-image-hero: linear-gradient(125deg, #163b65 0%, #1f5f9f 55%, #0f7a6c 100%);
+  --background-image-sky: linear-gradient(160deg, #eaf3ff, #f5f7fa 60%);
+
+  --animate-rise: rise 300ms ease-out both;
+  --animate-fade: fade 200ms ease-out both;
+  --animate-pop: pop 200ms ease-out both;
+  --animate-drawer: drawer 250ms ease-out both;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+  }
+  @keyframes pop {
+    from { opacity: 0; scale: 0.96; }
+  }
+  @keyframes drawer {
+    from { opacity: 0; transform: translateX(-24px); }
+  }
 }
 
 @layer base {
   body {
     @apply bg-background text-foreground font-sans text-sm antialiased;
   }
+  h1, h2, h3 {
+    @apply font-heading;
+  }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-secondary;
   }
+}
+
+/* An element sets --accent; these derive readable tints from it. */
+@utility accent-tile {
+  background-color: color-mix(in srgb, var(--accent) 16%, white);
+  color: color-mix(in srgb, var(--accent) 42%, var(--color-foreground));
+}
+@utility link {
+  @apply text-primary rounded-sm font-medium underline decoration-secondary/40 underline-offset-4 transition-colors hover:decoration-secondary;
+}
+
+/* Decorative motion. Only transform and opacity, so the browser can composite it. */
+.medical-float {
+  animation: var(--float-path) var(--float-duration) ease-in-out var(--float-delay) infinite;
+}
+@keyframes float-a {
+  0%, 100% { transform: translate(0, 0) rotate(-5deg); opacity: 0.65; }
+  35% { transform: translate(16px, -24px) rotate(3deg); opacity: 1; }
+  70% { transform: translate(-10px, -38px) rotate(7deg); opacity: 0.8; }
+}
+@keyframes float-b {
+  0%, 100% { transform: translate(0, 0) rotate(6deg); opacity: 1; }
+  40% { transform: translate(-22px, 18px) rotate(-4deg); opacity: 0.6; }
+  75% { transform: translate(12px, 30px) rotate(2deg); opacity: 0.85; }
+}
+@keyframes float-c {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); opacity: 0.8; }
+  50% { transform: translate(26px, 14px) rotate(-8deg); opacity: 1; }
+}
+.node-bob {
+  animation: bob 6s ease-in-out var(--float-delay) infinite;
+}
+@keyframes bob {
+  50% { transform: translateY(-7px); }
+}
+.heartbeat-line {
+  stroke-dasharray: 260 740;
+  animation: heartbeat 5s linear infinite;
+}
+@keyframes heartbeat {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
-    animation-duration: 0.01ms !important;
+    animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+  .heartbeat-line {
+    stroke-dasharray: none;
+  }
+}
+
+@media print {
+  body {
+    background: white;
   }
 }

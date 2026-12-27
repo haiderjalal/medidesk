@@ -4,6 +4,7 @@ import { AlertDialog } from "radix-ui";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 
 import { Button } from "@/components/ui/button";
+import { DIALOG_CONTENT, DIALOG_OVERLAY } from "@/components/ui/dialogStyles";
 import { ACTIVITY_PING_MS, IDLE_LIMIT_MS, IDLE_WARNING_MS } from "@/config/session";
 import { endSessionAction } from "@/features/authentication/actions/auth.actions";
 
@@ -95,12 +96,12 @@ export function IdleSignOut(): ReactElement {
   return (
     <AlertDialog.Root open={isWarning}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-20 bg-foreground/60" />
+        <AlertDialog.Overlay className={DIALOG_OVERLAY} />
         <AlertDialog.Content
           onEscapeKeyDown={(event) => event.preventDefault()}
-          className="fixed top-1/2 left-1/2 z-20 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl bg-surface p-6"
+          className={DIALOG_CONTENT}
         >
-          <AlertDialog.Title className="text-base font-semibold">Are you still there?</AlertDialog.Title>
+          <AlertDialog.Title className="font-heading text-lg font-bold">Are you still there?</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-muted">
             You will be signed out within {IDLE_WARNING_MS / 60_000} minutes to protect patient information. Unsaved changes will be lost.
           </AlertDialog.Description>

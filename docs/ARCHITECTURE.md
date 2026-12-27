@@ -297,6 +297,13 @@ Contrast of each token against white, compared with WCAG AA (4.5:1 for normal te
 
 Success, warning and danger each need a darker text shade, defined as an extra token. Status is always shown with a label as well as colour.
 
+Tokens live in `src/app/globals.css`. Inter is the body font and Plus Jakarta Sans the heading font. Muted text is `#55647A`, because the brand slate `#738197` fails AA at body size.
+
+- **Accents.** Specialty icons and colours are in `src/config/specialties.ts`. A component sets `--accent`, and `accent-tile` derives a readable tint and text colour from it. An accent never carries meaning without a label.
+- **Gradients.** `bg-brand` and `bg-hero` are dark enough for white text along their whole length. Use them for the active page, primary buttons and welcome areas, not for ordinary cards.
+- **Signature background.** `MedicalFloatingBackground` takes `variant`, `density`, `opacity`, `speed`, `colorTheme` and `enabled`. It is hidden from screen readers and from print, never clickable, keeps clear of text, shows fewer icons on phones, and stops for people who prefer reduced motion.
+- **Motion** is CSS only, using transforms and opacity, so no animation library is shipped.
+
 Desktop is the main target for doctors and reception. Booking, the portal and the daily schedule must work fully at phone width. Components use logical CSS properties (`start`, `end`) so that Urdu right-to-left layout does not require a rewrite.
 
 ## 13. FHIR readiness

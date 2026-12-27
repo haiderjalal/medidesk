@@ -1,3 +1,4 @@
+import { Building2 } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
 
@@ -14,8 +15,8 @@ export default async function SettingsPage(): Promise<ReactElement> {
   const profile = await getClinicProfile(clinic.id);
   return (
     <>
-      <PageHeader title="Clinic details" />
-      <Card className="max-w-2xl">
+      <PageHeader icon={Building2} title="Clinic details" description="How your clinic appears and can be reached." />
+      <Card className="max-w-3xl">
         <ClinicProfileForm
           isDisabled={!clinic.permissions.has("clinic.settings.manage")}
           values={{

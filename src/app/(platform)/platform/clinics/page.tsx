@@ -1,7 +1,9 @@
+import { Hospital } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
 
+import { Avatar } from "@/components/shared/Avatar";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Pagination } from "@/components/shared/Pagination";
 import { StateMessage } from "@/components/shared/StateMessage";
@@ -24,15 +26,18 @@ export default async function PlatformClinicsPage({ searchParams }: { searchPara
   const { clinics, total } = await listClinics(page, PAGE_SIZE);
   return (
     <>
-      <PageHeader title="Clinics" description={`${total} registered`} />
-      {clinics.length === 0 ? <StateMessage title="No clinics on this page" /> : (
+      <PageHeader icon={Hospital} title="Clinics" description={`${total} registered`} />
+      {clinics.length === 0 ? <StateMessage icon={Hospital} title="No clinics on this page" /> : (
         <Card>
           <ul className="divide-y divide-line">
             {clinics.map((clinic) => (
               <li key={clinic.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div>
-                  <Link className="font-medium text-primary underline" href={`/platform/clinics/${clinic.id}`}>{clinic.name}</Link>
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar name={clinic.name} className="rounded-xl" />
+                  <div className="min-w-0">
+                  <Link className="link" href={`/platform/clinics/${clinic.id}`}>{clinic.name}</Link>
                   <p className="text-xs text-muted">{[clinic.city, `registered ${formatDate(clinic.created_at, DEFAULT_TIMEZONE)}`].filter(Boolean).join(", ")}</p>
+                  </div>
                 </div>
                 <StatusBadge tone={clinic.status === "active" ? "success" : "danger"} label={clinic.status === "active" ? "Active" : "Suspended"} />
               </li>

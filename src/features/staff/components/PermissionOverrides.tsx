@@ -3,9 +3,11 @@
 import type { ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
+import { CONTROL } from "@/components/ui/field";
 import { setMemberPermissionAction } from "@/features/staff/actions/staff.actions";
 import { useActionRunner } from "@/hooks/useActionRunner";
 import type { PermissionKey } from "@/lib/permissions/keys";
+import { cn } from "@/lib/utils";
 
 interface PermissionOverridesProps {
   clinicId: string;
@@ -20,11 +22,11 @@ export function PermissionOverrides({ clinicId, memberId, permissions }: Permiss
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <ul className="divide-y divide-line">
         {permissions.map(({ key, description, isInRole, effect }) => (
-          <li key={key} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <li key={key} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
             <label htmlFor={`permission-${key}`}>{description}</label>
             <select
               id={`permission-${key}`}
-              className="min-h-10 w-44 rounded-lg border border-control bg-surface px-3"
+              className={cn(CONTROL, "w-full sm:w-52")}
               disabled={isPending}
               value={effect ?? "role"}
               onChange={(event) => {

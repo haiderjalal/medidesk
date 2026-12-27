@@ -1,3 +1,4 @@
+import { MailOpen, MailX } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -19,7 +20,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   if (parsed.success && !user) {
     const next = encodeURIComponent(`/invite/${parsed.data.token}`);
     return (
-      <AuthCard title="You have been invited to a clinic" description="Use the email address the invitation was made for.">
+      <AuthCard icon={MailOpen} title="You have been invited to a clinic" description="Use the email address the invitation was made for.">
         <div className="space-y-3">
           <Button asChild className="w-full"><Link href={`/register?next=${next}`}>Create an account</Link></Button>
           <Button asChild variant="outline" className="w-full"><Link href={`/login?next=${next}`}>Sign in</Link></Button>
@@ -31,13 +32,13 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const invitation = parsed.success ? await findInvitation(parsed.data.token) : null;
   if (!parsed.success || !invitation) {
     return (
-      <AuthCard title="Invitation not available" description={new AppError("INVITATION_INVALID").message}>
+      <AuthCard icon={MailX} title="Invitation not available" description={new AppError("INVITATION_INVALID").message}>
         {user ? <p>You are signed in as {user.email}. <LogoutButton /></p> : null}
       </AuthCard>
     );
   }
   return (
-    <AuthCard title={`Join ${invitation.clinicName}`} description={`Your role will be: ${invitation.roleName}.`}>
+    <AuthCard icon={MailOpen} title={`Join ${invitation.clinicName}`} description={`Your role will be: ${invitation.roleName}.`}>
       <AcceptInvitationButton token={parsed.data.token} />
     </AuthCard>
   );

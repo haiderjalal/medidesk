@@ -1,3 +1,4 @@
+import { Stethoscope } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
 
@@ -14,7 +15,7 @@ export default async function SpecialtiesPage(): Promise<ReactElement> {
   const [specialties, specialtyIds] = await Promise.all([listSpecialties(), listClinicSpecialtyIds(clinic.id)]);
   return (
     <>
-      <PageHeader title="Specialties" description="What your clinic offers." />
+      <PageHeader icon={Stethoscope} title="Specialties" description="What your clinic offers." />
       <Card>
         <SpecialtiesForm specialties={specialties} values={{ clinicId: clinic.id, specialtyIds }} isDisabled={!clinic.permissions.has("clinic.settings.manage")} />
       </Card>

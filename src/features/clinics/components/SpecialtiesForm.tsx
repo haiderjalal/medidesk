@@ -4,8 +4,8 @@ import { useState, type ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
-import { CheckboxField } from "@/components/ui/field";
 import { setClinicSpecialtiesAction } from "@/features/clinics/actions/setup.actions";
+import { SpecialtyCard } from "@/features/clinics/components/SpecialtyCard";
 import { clinicSpecialtiesSchema, type ClinicSpecialtiesInput } from "@/features/clinics/schemas/setupSchemas";
 import { useActionForm } from "@/hooks/useActionForm";
 
@@ -31,7 +31,7 @@ export function SpecialtiesForm({ values, specialties, isDisabled }: Specialties
         {formError ? <Notice tone="danger">{formError}</Notice> : null}
         {isSaved && !formError ? <Notice tone="success">Specialties saved.</Notice> : null}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {specialties.map(({ id, name }) => <CheckboxField key={id} label={name} value={id} {...form.register("specialtyIds")} />)}
+          {specialties.map(({ id, name }) => <SpecialtyCard key={id} label={name} value={id} {...form.register("specialtyIds")} />)}
         </div>
         <Button type="submit" disabled={isPending}>{isPending ? "Saving…" : "Save specialties"}</Button>
       </fieldset>
