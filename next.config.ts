@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   typedRoutes: false,
+  // Patient documents are uploaded through a server action. Vercel refuses requests above 4.5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
   // Other projects sit beside this one, so state the root instead of letting it be guessed.
   turbopack: { root: import.meta.dirname },
   // The Content-Security-Policy is per request and set in src/proxy.ts.

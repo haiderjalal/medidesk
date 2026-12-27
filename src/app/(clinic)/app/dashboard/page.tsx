@@ -1,4 +1,4 @@
-import { CalendarClock, History, MailOpen, MapPin, Stethoscope, Users } from "lucide-react";
+import { Armchair, CalendarClock, CalendarDays, History, MailOpen, MapPin, Stethoscope, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -6,6 +6,8 @@ import type { ReactElement } from "react";
 import { StatCard } from "@/components/shared/StatCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Card } from "@/components/ui/card";
+import { AppointmentRow } from "@/features/appointments/components/AppointmentRow";
+import { listAppointments, listQueue } from "@/features/appointments/repositories/appointment.repository";
 import { getFullName } from "@/features/authentication/repositories/profile.repository";
 import { ActivityTimeline } from "@/features/clinics/components/ActivityTimeline";
 import { DashboardWelcome } from "@/features/clinics/components/DashboardWelcome";
@@ -15,18 +17,24 @@ import { getClinicProfile, getSubscription, listAuditEntries } from "@/features/
 import { listClinicSpecialtyIds, listLocations, listSpecialties } from "@/features/clinics/repositories/setup.repository";
 import { RoleBreakdown } from "@/features/staff/components/RoleBreakdown";
 import { listMembers, listOpenInvitations, listRoles } from "@/features/staff/repositories/staff.repository";
+import { listServices } from "@/features/services/repositories/service.repository";
+import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic, requirePageUser } from "@/lib/auth/guards";
-import { formatDate, getDaysLeft } from "@/lib/dates/format";
+import { addDays, startOfDay } from "@/lib/dates/calendar";
+import { formatDate, getDaysLeft, getToday } from "@/lib/dates/format";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 const RECENT_ACTIVITY = 6;
+const NEXT_APPOINTMENTS = 6;
 
 export default async function DashboardPage(): Promise<ReactElement> {
   const [user, clinic] = await Promise.all([requirePageUser(), requirePageClinic()]);
   const canManageStaff = clinic.permissions.has("staff.manage");
   const canManageClinic = clinic.permissions.has("clinic.settings.manage");
-  const [fullName, subscription, profile, locations, allSpecialties, specialtyIds, members, invitations, roles, activity] = await Promise.all([
+  const canSeeAppointments = clinic.permissions.has("appointments.read");
+  const today = getToday(clinic.timezone);
+  const [fullName, subscription, profile, locations, allSpecialties, specialtyIds, members, invitations, roles, activity, todaysAppointments, queue, peopleNames, services] = await Promise.all([
     getFullName(user.id),
     getSubscription(clinic.id),
     getClinicProfile(clinic.id),
@@ -37,22 +45,36 @@ export default async function DashboardPage(): Promise<ReactElement> {
     canManageStaff ? listOpenInvitations(clinic.id) : [],
     canManageStaff ? listRoles(clinic.id) : [],
     clinic.permissions.has("audit.read") ? listAuditEntries(clinic.id, 1, RECENT_ACTIVITY) : null,
+    canSeeAppointments ? listAppointments(clinic.id, { from: startOfDay(today, clinic.timezone), to: startOfDay(addDays(today, 1), clinic.timezone) }) : [],
+    canSeeAppointments ? listQueue(clinic.id, today) : [],
+    getPeopleNames(clinic.id),
+    listServices(clinic.id),
   ]);
   const specialties = allSpecialties.filter(({ id }) => specialtyIds.includes(id)).map(({ name }) => name);
   const openLocations = locations.filter(({ active }) => active).length;
   const activeMembers = members.filter(({ status }) => status === "active");
   const roleNames = new Map(roles.map(({ id, name }) => [id, name]));
   const names = new Map(members.map((member) => [member.user_id, member.profiles.full_name || member.profiles.email || "Unnamed"]));
+  const booked = todaysAppointments.filter(({ status }) => status !== "cancelled" && status !== "no_show");
+  const upcoming = booked.filter(({ status }) => status !== "completed").slice(0, NEXT_APPOINTMENTS);
+  const waiting = queue.filter(({ status }) => status === "waiting" || status === "called").length;
   const setupSteps: SetupStep[] = [
     { label: "Add your phone, address and city", href: "/app/settings", isDone: Boolean(profile.phone && profile.address && profile.city) },
     { label: "Choose your specialties", href: "/app/specialties", isDone: specialties.length > 0 },
     ...(canManageStaff ? [{ label: "Invite your team", href: "/app/staff", isDone: members.length > 1 || invitations.length > 0 }] : []),
+    { label: "Add a service patients can book", href: "/app/services", isDone: services.some(({ active, doctorIds }) => active && doctorIds.length > 0) },
   ];
 
   return (
     <>
       <DashboardWelcome fullName={fullName} isDoctor={clinic.isDoctor} timezone={clinic.timezone} canInvite={canManageStaff && clinic.isWritable} canManageClinic={canManageClinic} />
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
+        {canSeeAppointments ? (
+          <>
+            <StatCard label="Today" value={booked.length} detail={booked.length === 1 ? "Appointment" : "Appointments"} icon={CalendarDays} accent="#4F9CF9" href="/app/appointments" />
+            <StatCard label="Waiting now" value={waiting} detail="In the waiting room" icon={Armchair} accent="#9277E8" href="/app/waiting-room" />
+          </>
+        ) : null}
         {canManageStaff ? (
           <>
             <StatCard label="Active staff" value={activeMembers.length} detail="People who can sign in" icon={Users} accent="#2878C7" href="/app/staff" />
@@ -62,8 +84,17 @@ export default async function DashboardPage(): Promise<ReactElement> {
         <StatCard label="Locations" value={openLocations} detail="In use" icon={MapPin} accent="#F07878" href="/app/settings/locations" />
         <StatCard label="Specialties" value={specialties.length} detail="Offered by your clinic" icon={Stethoscope} accent="#16A085" href="/app/specialties" />
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid items-start gap-6 *:min-w-0 lg:grid-cols-[1.5fr_1fr]">
         <div className="space-y-6">
+          {canSeeAppointments ? (
+            <Card title="Open today" icon={CalendarDays} accent="var(--color-electric)" action={<Link className="link py-1" href="/app/appointments">View all</Link>}>
+              {upcoming.length === 0 ? <p className="text-muted">No open appointments today.</p> : (
+                <ul className="divide-y divide-line">
+                  {upcoming.map((appointment) => <li key={appointment.id}><AppointmentRow appointment={appointment} doctorName={peopleNames.get(appointment.doctor_id) ?? "Former doctor"} timezone={clinic.timezone} /></li>)}
+                </ul>
+              )}
+            </Card>
+          ) : null}
           {canManageClinic ? <SetupChecklist steps={setupSteps} /> : null}
           {activity ? (
             <Card title="Recent activity" icon={History} accent="var(--color-secondary)" action={<Link className="link py-1" href="/app/settings/audit-log">View all</Link>}>

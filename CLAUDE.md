@@ -76,7 +76,7 @@ Honesty
 
 ## Stack
 
-Next.js App Router, React, strict TypeScript, Tailwind CSS, shadcn/ui, Lucide, Supabase (PostgreSQL, Auth, Storage), Zod, React Hook Form, FullCalendar, TanStack Table, Recharts, date-fns, Vitest, React Testing Library, Playwright, Vercel. Package manager: npm. Version pins and reasons are in `docs/ARCHITECTURE.md` section 3.
+Next.js App Router, React, strict TypeScript, Tailwind CSS, shadcn/ui, Lucide, Supabase (PostgreSQL, Auth, Storage), Zod, React Hook Form, TanStack Table, Recharts, date-fns, Vitest, React Testing Library, Playwright, Vercel. Package manager: npm. Version pins and reasons are in `docs/ARCHITECTURE.md` section 3.
 
 Add a dependency only when it is needed.
 

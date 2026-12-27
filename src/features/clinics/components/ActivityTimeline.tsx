@@ -1,4 +1,4 @@
-import { Building2, CalendarClock, CircleDot, MapPin, ShieldCheck, Stethoscope, UserPlus, Users } from "lucide-react";
+import { Building2, CalendarClock, CalendarDays, CircleDot, FileText, HeartPulse, MapPin, ShieldCheck, Stethoscope, UserPlus, UserRound, Users } from "lucide-react";
 import type { ReactElement } from "react";
 
 import { AccentIcon } from "@/components/ui/accent-icon";
@@ -16,6 +16,14 @@ const STYLES: [prefix: string, icon: IconComponent, accent: string][] = [
   ["invitation", UserPlus, "#F0A33A"],
   ["member", Users, "#1FA7C4"],
   ["role", ShieldCheck, "#9277E8"],
+  ["appointment", CalendarDays, "#4F9CF9"],
+  ["queue", CalendarDays, "#4F9CF9"],
+  ["availability", CalendarClock, "#16A085"],
+  ["services", Stethoscope, "#16A085"],
+  ["patient_medic", HeartPulse, "#F07878"],
+  ["allergies", HeartPulse, "#F07878"],
+  ["patient", UserRound, "#4F9CF9"],
+  ["documents", FileText, "#9277E8"],
   ["platform", CalendarClock, "#163B65"],
 ];
 

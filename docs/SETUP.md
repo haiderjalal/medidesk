@@ -14,6 +14,12 @@ Apply the files in `supabase/migrations` in name order, using **one** of these m
 4. `20261227000400_clinic_setup.sql`
 5. `20261227000500_two_step_sign_in.sql`
 6. `20261227000600_active_sessions.sql`
+7. `20261227000700_patients.sql`
+8. `20261227000800_patient_documents.sql`
+9. `20261227000900_services_and_hours.sql`
+10. `20261227001000_appointments.sql`
+
+Apply migrations **before** deploying the code that uses them. Migration 8 also creates the private storage bucket `patient-documents` and its access rules. Check under Storage that the bucket exists and is not public.
 
 Stop if one fails, and do not run the next. Each file runs once only. Supabase does not record files run this way, so before using the CLI on this project later, mark them as applied with `npx supabase migration repair --status applied 20261227000100` (and the same for the others).
 

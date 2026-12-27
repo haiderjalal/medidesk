@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 
 /** Only features that work today. Move an item here from COMING_NEXT when its phase ships. */
 const READY = [
+  { icon: CalendarDays, title: "Appointments and waiting room", text: "Book only times that are free, move or cancel visits, and give walk-ins a token." },
+  { icon: UsersRound, title: "Patient records", text: "Register patients in seconds, find them by name or phone, and keep history and documents together." },
   { icon: UserPlus, title: "Invite your team", text: "Send each person their own link. Suspend or remove access at any time." },
   { icon: ShieldCheck, title: "Decide who sees what", text: "Start from ready-made roles, write your own, or make an exception for one person." },
   { icon: MapPin, title: "Every branch and specialty", text: "Keep your locations and specialties in one place, and close a branch without losing it." },
@@ -14,8 +16,6 @@ const READY = [
   { icon: ScrollText, title: "A record of changes", text: "Look back at who changed what in your clinic, and when." },
 ];
 const COMING_NEXT = [
-  { icon: CalendarDays, title: "Appointments and waiting room" },
-  { icon: UsersRound, title: "Patient records" },
   { icon: FileText, title: "Visit notes and prescriptions" },
   { icon: ReceiptText, title: "Invoices and payments" },
   { icon: ChartNoAxesColumn, title: "Clinic reports" },

@@ -1,6 +1,6 @@
 # MediDesk: Database Design
 
-Status: **approved 2026-12-27**. Phase 1 migrations are written and tested locally, not yet applied to Supabase.
+Status: **approved 2026-12-27**. Migrations for Phases 1 to 3 are written and tested locally. The project owner applies them to Supabase by hand.
 Last updated: 2026-12-27
 Related: [ARCHITECTURE.md](ARCHITECTURE.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
 
@@ -145,13 +145,21 @@ Each is `security definer` with an empty `search_path`, takes the caller from `a
 | `platform_set_clinic_status`, `platform_extend_subscription` | Platform actions with a required reason and audit |
 | `create_clinic` | Clinic, owner membership, default location, counters, trial subscription |
 | `accept_invitation` | Validates token hash and email, creates membership |
-| `book_appointment`, `reschedule_appointment`, `change_appointment_status` | Availability, write, history, audit, outbox |
+| `book_appointment`, `reschedule_appointment`, `change_appointment_status` | Availability, write, history, audit. The outbox joins in Phase 6 |
+| `book_appointment_series` | Books each date on its own and returns the ones that failed, with the reason |
+| `add_walk_in`, `update_queue_entry` | Token under a lock on the doctor; keeps the queue and its appointment in step |
+| `set_doctor_hours`, `add_availability_exception`, `save_service` | Schedule and service changes. Closing hours counts the affected appointments and never cancels them |
+| `register_patient`, `finish_document_upload`, `open_document`, `log_medical_history_view` | Numbering; upload completion; access logging |
 | `sign_clinical_note`, `amend_clinical_note` | Version snapshot, freeze, audit |
 | `sign_prescription`, `void_prescription` | Doctor check, number, freeze, audit |
 | `issue_invoice`, `void_invoice` | Totals, number, ledger, audit |
 | `record_payment` | Locks invoices, payment, allocations, ledger, audit |
 | `record_refund` | Limits to refundable amount, negative allocations, ledger, audit |
 | `claim_notifications` | Claims due rows with `SKIP LOCKED` (job runner only) |
+
+### Working time
+
+A doctor is open during: weekly hours, minus clinic holidays, plus extra hours, minus the doctor's own leave. `private.open_hours` returns this as one `tstzmultirange` in the clinic's timezone, so hours on both sides of midnight join up and clock changes are handled. Booking requires that range to contain the whole visit. Free times are the same range minus active appointments, stepped by the length of the service.
 
 ### Numbering
 
@@ -193,14 +201,14 @@ Access key: **R** = read permission required, **F** = written only through funct
 
 | Table | Purpose and key rules | Access | Phase |
 |---|---|---|---|
-| `patients` | As drafted, with `phone_e164`, `dob_is_estimated`, `photo_path`, and status active, archived or deceased. Unique `(clinic_id, patient_number)`. Phone is **not** unique: families share one | `patients.*` | 2 |
-| `patient_contacts` | Name, relationship, phone, emergency and guardian flags | `patients.*` | 2 |
-| `patient_identifiers` | CNIC, B-Form, passport, other. Unique `(clinic_id, type, value)`. Shown masked; reveal is logged | `patients.*` | 2 |
+| `patients` | As drafted, with `phone_e164`, `dob_is_estimated`, and status active, archived or deceased. Unique `(clinic_id, patient_number)`. Phone is **not** unique: families share one | `patients.*` | 2 |
+| `patient_contacts` | Name, relationship, phone, emergency and guardian flags. Deactivated, not deleted | `patients.*` | 2 |
+| `patient_identifiers` | CNIC, B-Form, passport, other. Unique `(clinic_id, type, value)`. Unique only among active ones. `value` cannot be selected: only `last_four` is readable, and `reveal_patient_identifier` logs each reveal | `patients.*` | 2 |
 | `patient_consents` | Type, version, given or withdrawn, method, recorder | A | 2 |
-| `patient_medical_history` | Category, description, onset, status | `consultations.*` | 2 |
+| `patient_medical_history` | Category, description, onset, status. Only the status can change after saving | `consultations.*` | 2 |
 | `allergies` | As drafted. Severity checked. Status active, resolved or entered_in_error | `consultations.*` | 2 |
 | `patient_medications` | Current and past medication, dose, start, stop | `consultations.*` | 2 |
-| `documents` | As drafted, plus category, size, checksum, `portal_released_at`, archived time | `documents.*` | 2 |
+| `documents` | As drafted, plus category, size, `uploaded_at` (null until the file has arrived) and an archived flag. `portal_released_at` comes with the portal | `documents.*` | 2 |
 | `patient_portal_accounts` | User, clinic, patient, relationship (self or guardian), verified time, status | F | 6 |
 
 Duplicate detection returns candidates by exact phone or identifier and by trigram name similarity (`pg_trgm`). It warns and never merges.
@@ -210,13 +218,13 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 | Table | Purpose and key rules | Access | Phase |
 |---|---|---|---|
 | `clinic_locations` | Name, address, phone, active. Every clinic starts with one | R | 1 |
-| `services` | As drafted. Duration > 0, fee >= 0 | `services.manage` | 3 |
-| `doctor_services` | As drafted. Unique `(clinic_id, doctor_id, service_id)` | `services.manage` | 3 |
-| `doctor_availability` | As drafted. Weekday 0 to 6. A break is the gap between two rows | `availability.manage` | 3 |
-| `availability_exceptions` | Leave, holiday or extra hours. Null doctor = whole clinic | `availability.manage` | 3 |
+| `services` | As drafted. Duration 5 to 480 minutes, fee >= 0. Active names are unique per clinic | R for members; `services.manage`, F | 3 |
+| `doctor_services` | As drafted. Unique `(clinic_id, doctor_id, service_id)` | R for members; `services.manage`, F | 3 |
+| `doctor_availability` | As drafted. Weekday 0 to 6. A break is the gap between two rows. Hours past midnight are two rows. Overlaps are refused | R for members; `availability.manage` or `manage_own`, F | 3 |
+| `availability_exceptions` | Leave, holiday or extra hours. Null doctor = whole clinic, only for holidays | R for members; `availability.manage` or `manage_own`, F | 3 |
 | `appointments` | As drafted, plus `recurrence_group_id`, `cancelled_reason`, `idempotency_key` | R, F | 3 |
 | `appointment_status_history` | Status and time changes, actor, reason | A, F | 3 |
-| `waiting_queue` | Patient, optional appointment, doctor, date, token number, priority, status, timestamps. Unique token per clinic, doctor and day | `queue.manage`, F | 3 |
+| `waiting_queue` | Patient, optional appointment, doctor, date, token number, urgent flag, status, timestamps. Unique token per clinic, doctor and day; one open entry per patient, doctor and day | `queue.manage`, F | 3 |
 
 ### Clinical
 
@@ -256,7 +264,7 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 |---|---|---|---|
 | `notification_templates` | Event, channel, language, body. Null clinic = default | `clinic.settings.manage` | 6 |
 | `notification_preferences` | Per patient or user, by event and channel | own | 6 |
-| `notifications` | Outbox: recipient, event, payload without clinical data, `send_after`, attempts, status, unique `idempotency_key` | F | 3 |
+| `notifications` | Outbox: recipient, event, payload without clinical data, `send_after`, attempts, status, unique `idempotency_key` | F | 6 |
 | `intake_forms`, `intake_form_responses` | Versioned definition and submitted answers. Staff review before anything enters the record | R | 6 |
 | `webhook_events` | Provider, unique event ID, processed time | server only | when needed |
 | `audit_logs` | As drafted, plus `request_id`. Metadata lists changed field *names*, not clinical values | A; `audit.read` | 1 |

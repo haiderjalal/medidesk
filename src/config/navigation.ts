@@ -8,12 +8,19 @@ interface ClinicNavItem extends NavItem {
 /** Lists only pages that exist. Add an entry when its page ships. */
 const CLINIC_NAV: ClinicNavItem[] = [
   { href: "/app/dashboard", label: "Dashboard", icon: "dashboard", group: "Overview" },
+  { href: "/app/calendar", label: "Calendar", icon: "calendar", group: "Care", permission: "appointments.read" },
+  { href: "/app/appointments", label: "Appointments", icon: "appointments", group: "Care", permission: "appointments.read" },
+  { href: "/app/waiting-room", label: "Waiting room", icon: "queue", group: "Care", permission: "appointments.read" },
+  { href: "/app/patients", label: "Patients", icon: "patients", group: "Care", permission: "patients.read" },
   { href: "/app/staff", label: "Staff", icon: "staff", group: "Team", permission: "staff.manage" },
   { href: "/app/settings", label: "Clinic details", icon: "clinic", group: "Clinic" },
   { href: "/app/settings/locations", label: "Locations", icon: "locations", group: "Clinic" },
+  { href: "/app/services", label: "Services", icon: "services", group: "Clinic" },
+  { href: "/app/availability", label: "Working hours", icon: "hours", group: "Clinic" },
   { href: "/app/specialties", label: "Specialties", icon: "specialties", group: "Clinic" },
   { href: "/app/settings/roles", label: "Roles", icon: "roles", group: "Team", permission: "staff.manage" },
   { href: "/app/settings/audit-log", label: "Audit log", icon: "audit", group: "Security", permission: "audit.read" },
+  { href: "/app/settings/access-log", label: "Record access", icon: "access", group: "Security", permission: "audit.read" },
 ];
 
 export const PLATFORM_NAV: NavItem[] = [{ href: "/platform/clinics", label: "Clinics", icon: "clinics", group: "Platform" }];

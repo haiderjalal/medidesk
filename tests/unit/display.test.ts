@@ -29,7 +29,7 @@ it("gives every specialty its own colour, and unknown ones a fallback", () => {
 
 it("navigation shows only permitted pages and highlights the closest match", () => {
   const items = getClinicNav(new Set(["audit.read"]));
-  expect(items.map(({ label }) => label)).toEqual(["Dashboard", "Clinic details", "Locations", "Specialties", "Audit log"]);
+  expect(items.map(({ label }) => label)).toEqual(["Dashboard", "Clinic details", "Locations", "Services", "Working hours", "Specialties", "Audit log", "Record access"]);
   expect(findActiveItem(items, "/app/settings/locations")?.label).toBe("Locations");
   expect(findActiveItem(items, "/app/settings")?.label).toBe("Clinic details");
 });
