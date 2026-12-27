@@ -12,6 +12,8 @@ interface ConfirmationDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  /** Use this when "Cancel" could be read as the action itself. */
+  dismissLabel?: string;
   isPending: boolean;
   onConfirm: () => void;
   children?: ReactNode;
@@ -27,7 +29,7 @@ export function ConfirmationDialog(props: ConfirmationDialogProps): ReactElement
           <AlertDialog.Description className="mt-2 text-muted">{props.description}</AlertDialog.Description>
           {props.children ? <div className="mt-4">{props.children}</div> : null}
           <div className="mt-6 flex justify-end gap-2">
-            <AlertDialog.Cancel asChild><Button variant="outline">Cancel</Button></AlertDialog.Cancel>
+            <AlertDialog.Cancel asChild><Button variant="outline">{props.dismissLabel ?? "Cancel"}</Button></AlertDialog.Cancel>
             <Button variant="danger" disabled={props.isPending} onClick={props.onConfirm}>{props.isPending ? "Working…" : props.confirmLabel}</Button>
           </div>
         </AlertDialog.Content>

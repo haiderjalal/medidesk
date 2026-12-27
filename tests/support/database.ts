@@ -3,6 +3,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { PGlite, type Transaction } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+
+const extensions = { btree_gist, pg_trgm };
 
 const MIGRATIONS_DIR = process.env.MEDIDESK_MIGRATIONS_DIR ?? join(process.cwd(), "supabase", "migrations");
 
@@ -31,6 +35,17 @@ const SUPABASE_STUB = `
   );
   create function auth.jwt() returns jsonb language sql stable as
     $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+  create schema storage;
+  create table storage.buckets (
+    id text primary key, name text not null, public boolean, file_size_limit bigint, allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text not null,
+    unique (bucket_id, name)
+  );
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated, service_role;
+  grant all on storage.objects to anon, authenticated, service_role;
   grant usage on schema public, auth to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
@@ -38,7 +53,7 @@ const SUPABASE_STUB = `
 `;
 
 export async function buildMigratedSnapshot(): Promise<Uint8Array> {
-  const db = await PGlite.create();
+  const db = await PGlite.create({ extensions });
   await db.exec(SUPABASE_STUB);
   const files = (await readdir(MIGRATIONS_DIR)).filter((name) => name.endsWith(".sql")).sort();
   for (const file of files) {
@@ -67,7 +82,7 @@ export class TestDatabase {
     const snapshot = process.env.MEDIDESK_TEST_SNAPSHOT;
     if (!snapshot) throw new Error("Run database tests through Vitest, which prepares the snapshot.");
     await openDatabase?.close();
-    const db = await PGlite.create({ loadDataDir: new Blob([await readFile(snapshot)]) });
+    const db = await PGlite.create({ extensions, loadDataDir: new Blob([await readFile(snapshot)]) });
     openDatabase = db;
     return new TestDatabase(db);
   }
@@ -160,6 +175,15 @@ export class TestDatabase {
     const [row] = await this.admin<{ id: string }>(
       "select id from public.clinic_members where clinic_id = $1 and user_id = $2",
       [clinicId, userId],
+    );
+    return row!.id;
+  }
+
+  async registerPatient(actorId: string, clinicId: string, name: string, phone: string | null = null, cnic: string | null = null): Promise<string> {
+    const [row] = await this.as<{ id: string }>(
+      actorId,
+      "select public.register_patient($1, $2, 'unknown', null, false, $3, null, null, null, $4) as id",
+      [clinicId, name, phone, cnic],
     );
     return row!.id;
   }

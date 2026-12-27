@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Hospital, LayoutDashboard, MapPin, ScrollText, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { Armchair, Building2, CalendarCheck, CalendarDays, Clock, ContactRound, HandCoins, Eye, Hospital, LayoutDashboard, MapPin, ScrollText, ShieldCheck, Stethoscope, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Tooltip } from "radix-ui";
@@ -11,6 +11,13 @@ import { cn } from "@/lib/utils";
 /** Named, because a server component cannot pass an icon component to this one. */
 const ICONS = {
   dashboard: LayoutDashboard,
+  calendar: CalendarDays,
+  appointments: CalendarCheck,
+  queue: Armchair,
+  services: HandCoins,
+  hours: Clock,
+  patients: ContactRound,
+  access: Eye,
   staff: Users,
   roles: ShieldCheck,
   clinic: Building2,

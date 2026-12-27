@@ -1,6 +1,6 @@
 # MediDesk
 
-Multi-tenant clinic management for private practices in Pakistan. Phase 1 (accounts, clinics, staff and permissions) is in progress.
+Multi-tenant clinic management for private practices in Pakistan. Accounts, staff, patients, appointments and the waiting room are built. Consultations and billing come next.
 
 - [Setup](docs/SETUP.md)
 - [Implementation plan and status](docs/IMPLEMENTATION_PLAN.md)

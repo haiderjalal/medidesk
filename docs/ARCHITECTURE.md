@@ -79,14 +79,14 @@ Versions were read from the npm registry on 2026-12-26. Exact versions get pinne
 | tailwindcss | 4.3.5 | 4.3.x | |
 | @supabase/supabase-js, ssr | 2.121.0, 0.12.7 | same | |
 | zod, react-hook-form, resolvers | 4.6.7, 7.94.0, 7.0.29 | same | Peer ranges are compatible |
-| @fullcalendar/react | 7.2.0 | 7.2.x, after a spike | New major; needs `temporal-polyfill`. See below |
+| @fullcalendar/react | 7.2.0 | **Not used** | See below and D13 |
 | @tanstack/react-table | 9.3.8 | 9.x | |
 | recharts | 3.11.3 | 3.x | |
 | @react-pdf/renderer | 4.9.2 | 4.x, after a spike | Urdu text shaping is unproven |
 | date-fns, @date-fns/tz | 4.4.0, 1.5.0 | same | |
 | vitest, playwright | 5.1.2, 1.66.1 | same | |
 
-**FullCalendar limitation.** The core is MIT. The side-by-side doctor column view (`resource-timegrid`) has a separate, non-MIT license, and its latest release is 6.1.22, which does not match core 7. The MVP therefore uses the standard day, week, month and list views with a doctor filter and per-doctor colours.
+**FullCalendar limitation.** The core is MIT. The side-by-side doctor column view (`resource-timegrid`) has a separate, non-MIT license, and its latest release is 6.1.22, which does not match core 7. The spike before Phase 3 also found that core 7 needs `temporal-polyfill`. The calendar is therefore built as server-rendered pages: day (one column per doctor), week and month, plus the daily list. It has no drag and drop; appointments are moved from their own page.
 
 ## 4. Four route surfaces
 
@@ -217,7 +217,7 @@ These run as PostgreSQL functions, because each needs one atomic transaction and
 1. The action validates input and permission.
 2. `book_appointment()` rechecks permission, doctor-service assignment, working hours, breaks, leave and holidays.
 3. It inserts the appointment. An **exclusion constraint** rejects any overlap, so when two requests race, exactly one wins.
-4. It writes history, an audit event and an outbox notification in the same transaction.
+4. It writes history and an audit event in the same transaction. The outbox notification joins in Phase 6, because nothing sends messages yet and a stored backlog would go out late.
 5. The loser receives `SLOT_UNAVAILABLE` and refreshed slots.
 
 Allowed status changes:
@@ -256,7 +256,7 @@ A transactional outbox: business transactions insert a `notifications` row, and 
 ## 9. Files
 
 - One private bucket, with paths `{clinic_id}/{patient_id}/{document_id}`. Original file names live only in the database.
-- Allowlisted types (PDF, JPEG, PNG, WebP) with a size cap, checked by content signature as well as extension.
+- Allowlisted types (PDF, JPEG, PNG, WebP) of at most 4 MB, checked by content signature. The cap comes from Vercel, which refuses requests above 4.5 MB. Larger files need direct uploads to Storage.
 - Downloads use signed URLs of about 60 seconds, issued after a permission check and logged.
 - Clinic logos go in a separate public bucket.
 - Malware scanning is an open item, required before patients can upload.
@@ -327,3 +327,5 @@ No FHIR server is planned for the MVP. The schema keeps the mapping possible thr
 | D10 | No Supabase client in the browser | Browser client with a public key | Session cookies can be HttpOnly, and all access passes the server guards |
 | D11 | PGlite for database tests | Docker-based Supabase only | Runs anywhere in seconds; a real project is still needed before release |
 | D12 | Read `auth.sessions` in permission checks | Trust tokens until they expire | Immediate sign-out; depends on a Supabase-managed table, so recheck after Supabase Auth upgrades |
+| D13 | Own calendar pages instead of FullCalendar | FullCalendar 7 | No client code or new dependency, keyboard access, and a free column per doctor. Costs drag and drop |
+| D14 | Patient search through a server action | Search text in the URL | Names, phones and CNICs stay out of browser history and request logs |

@@ -1,6 +1,6 @@
 # MediDesk: Implementation Plan
 
-Status: **Phase 1 in progress.** Architecture approved 2026-12-27.
+Status: **Phases 1 to 3 built, not yet tested against real Supabase.** Architecture approved 2026-12-27.
 Last updated: 2026-12-27
 Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md)
 
@@ -10,7 +10,7 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md)
 |---|---|
 | Project scaffold, strict types, lint, CI file | Done |
 | MediDesk `CLAUDE.md` | Done |
-| Tenant tables, RLS, workflow functions | Done; tested in PGlite, **not yet applied to Supabase** |
+| Tenant tables, RLS, workflow functions | Done; tested in PGlite, applied to Supabase by the owner |
 | Two-clinic isolation and permission tests | Done |
 | Login, registration, password reset | Built; **untested against real Supabase Auth** |
 | Onboarding, clinic switcher, invitations, roles, member permissions | Built; **screens untested with real data** |
@@ -24,9 +24,26 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md)
 | Public home page | Built. Update its feature list as phases ship |
 | End-to-end tests | Not started; need a development project |
 
-Decisions applied: Q1 (self-signup with trial), Q2 (read-only when lapsed), Q4 (merged `CLAUDE.md`). **Q3, the Supabase project, is still open and blocks the rest of Phase 1.**
+Decisions applied: Q1 (self-signup with trial), Q2 (read-only when lapsed), Q3 (own Supabase project), Q4 (merged `CLAUDE.md`).
 
 Assumptions to confirm: the trial lasts 14 days, invitations last 7 days, and staff send invitation links themselves, because no email provider is connected.
+
+## Phase 2 and 3 status
+
+Everything here is tested in PGlite and with component tests, and its screens were reviewed with made-up data. **None of it has run against real Supabase, and file uploads have never reached real Storage.**
+
+| Item | State |
+|---|---|
+| Registration, numbering, duplicate warning, search, archive | Built |
+| Contacts, ID numbers, consent, history, allergies, medicines | Built. Medical entries cannot be rewritten, only marked resolved, stopped or a mistake |
+| Private documents, access log | Built. 4 MB limit |
+| Services, weekly hours, leave, holidays, extra hours | Built |
+| Booking, moving, cancelling, check-in, no-show, repeat bookings | Built. PGlite uses one connection, so **truly simultaneous booking still needs a test on real PostgreSQL** |
+| Calendar (day, week, month), daily list, waiting room | Built without FullCalendar (ARCHITECTURE.md D13) |
+| Load test with realistic volumes (R14) | Not done |
+| Patient photo, data import, telling patients about changes | Not built |
+
+Defaults applied, to be confirmed: Q5 (a walk-in gets a token, not a slot), Q6 (no overbooking), Q7 (staff bookings start confirmed).
 
 ## 1. State at planning time (2026-12-26)
 
@@ -167,7 +184,7 @@ Every phase ends with lint, type check, unit tests, database tests and build pas
 
 ### Phase 3: Services, availability, booking and queue
 
-*Depends on: Phase 2, Q5 to Q7. Starts with a FullCalendar 7 spike.*
+*Depends on: Phase 2, Q5 to Q7. The FullCalendar 7 spike led to decision D13.*
 
 1. Services, fees and doctor assignment.
 2. Weekly hours, breaks, leave and holidays.
@@ -241,7 +258,7 @@ AI assistance, telemedicine, WhatsApp and SMS, FHIR server, full multi-branch fe
 | R6 | Scope: about 70 tables and four surfaces | High | MVP gate after Phase 5; finish each phase before the next |
 | R7 | Double booking or incorrect balances under load | High | Database constraints, row locks, concurrency tests |
 | R8 | A prescribing error is blamed on the software | High | Doctor signs everything; allergy warnings state their limits; no AI authorisation |
-| R9 | FullCalendar 7 is new, and its doctor-column view is separately licensed | Medium | Early spike; standard views for the MVP |
+| R9 | FullCalendar 7 is new, and its doctor-column view is separately licensed | Closed | Own calendar pages (D13) |
 | R10 | PDF output handles Urdu script badly | Medium | Spike in Phase 4; browser printing as fallback |
 | R11 | TypeScript and ESLint are held a major version back | Low | Revisit when `typescript-eslint` and the Next config widen support |
 | R12 | Shared reception computers left signed in | Medium | Idle timeout, quick sign-out, session list |
@@ -291,4 +308,4 @@ Test groups run in parallel where they share no state; database suites use separ
 
 ## 10. Next step
 
-Create a Supabase development project (see [SETUP.md](SETUP.md)), then test every Phase 1 screen against it and finish the open items in the status table. Phase 2 starts only after that.
+Create a Supabase development project (see [SETUP.md](SETUP.md)), then test every screen from Phases 1 to 3 against it, including an upload and two people booking the same time at once. Phase 4 needs answers to Q8 to Q11.

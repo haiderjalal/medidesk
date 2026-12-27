@@ -5,6 +5,10 @@ import { TestDatabase } from "../support/database";
 const TENANT_TABLES = [
   "clinic_locations", "clinic_members", "member_permissions", "doctor_profiles", "clinic_invitations",
   "clinic_specialties", "subscriptions", "subscription_events", "audit_logs",
+  "patients", "patient_contacts", "patient_identifiers", "patient_consents", "patient_medical_history",
+  "allergies", "patient_medications", "documents", "data_access_logs",
+  "services", "doctor_services", "doctor_availability", "availability_exceptions",
+  "appointments", "appointment_status_history", "waiting_queue",
 ];
 
 let t: TestDatabase;
@@ -25,6 +29,21 @@ beforeAll(async () => {
   for (const [owner, clinic] of [[ownerA, clinicA], [ownerB, clinicB]] as const) {
     await t.admin("insert into public.clinic_specialties (clinic_id, specialty_id) select $1, id from public.medical_specialties limit 1", [clinic]);
     await t.admin("insert into public.roles (clinic_id, key, name) values ($1, 'custom_x', 'Custom')", [clinic]);
+    const patient = await t.registerPatient(owner, clinic, `Patient ${clinic}`, "+923001234567", "3520112345671");
+    const add = (table: string, columns: string, values: string) =>
+      t.as(owner, `insert into public.${table} (clinic_id, patient_id, ${columns}) values ($1, $2, ${values})`, [clinic, patient]);
+    await add("patient_contacts", "name, relationship, phone_e164", "'Contact', 'Mother', '+923001234567'");
+    await add("patient_consents", "type, version, given, method", "'treatment', '1', true, 'verbal'");
+    await add("patient_medical_history", "category, description", "'condition', 'Sample'");
+    await add("allergies", "substance, severity", "'Sample', 'mild'");
+    await add("patient_medications", "name", "'Sample'");
+    await t.admin("insert into public.documents (clinic_id, patient_id, title, category, file_name, mime_type, size_bytes, checksum, uploaded_by, uploaded_at) values ($1, $2, 'Sample', 'other', 'a.pdf', 'application/pdf', 10, repeat('a', 64), $3, now())", [clinic, patient, owner]);
+    const [service] = await t.as<{ id: string }>(owner, "select public.save_service($1, null, 'Visit', 20, 100000, true, $2) as id", [clinic, [owner]]);
+    await t.as(owner, "select public.set_doctor_hours($1, $2, $3)", [clinic, owner, JSON.stringify([0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: "00:00", end: "24:00" })))]);
+    await t.as(owner, "select public.add_availability_exception($1, $2, 'leave', '2020-01-01', '2020-01-02', null)", [clinic, owner]);
+    await t.as(owner, "select public.book_appointment($1, $2, $3, $4, now() + interval '1 day', null, gen_random_uuid())", [clinic, patient, owner, service!.id]);
+    await t.as(owner, "select public.add_walk_in($1, $2, $3, false)", [clinic, patient, owner]);
+    await t.as(owner, "select public.log_medical_history_view($1, $2)", [clinic, patient]);
     await t.invite(owner, clinic, `pending-${clinic}@example.test`, await t.roleId("doctor"));
   }
   const memberA = await t.addMember(ownerA, clinicA, both, "both@example.test", "receptionist");
