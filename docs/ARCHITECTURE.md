@@ -265,12 +265,16 @@ A transactional outbox: business transactions insert a `notifications` row, and 
 
 - Clinic, portal and platform pages render dynamically. **Patient data never enters a shared cache.**
 - Only public clinic pages are cached, and they are revalidated when the clinic edits its profile.
+- `src/lib/sharedCache.ts` keeps two reference lists for an hour: medical specialties and permission names. They are the same for every signed-in user. Nothing that belongs to a clinic, patient or account may use it.
+- Each clinic area has a `loading.tsx` with the outline of its page. The waiting room shows steps before the server confirms them. Bookings, clinical records and money always wait.
 - The waiting room polls at first. Realtime is considered once usage shows a need.
 
 ## 11. Security baseline
 
 - The service-role key is used only by the job runner, webhooks and a few named admin tasks, in a single `server-only` module. Lint blocks imports elsewhere.
-- Rate limits cover login, reset, invitations, public booking, slot lookup and exports. They use a PostgreSQL counter first, which avoids adding a vendor.
+- Rate limits cover login, reset, invitations, public booking, slot lookup and exports. They use a PostgreSQL counter first, which avoids adding a vendor. Patient search, showing an ID number, uploads and booking are limited per person (`src/lib/security/userLimits.ts`).
+- Every Supabase call goes through `src/lib/supabase/fetch.ts`, which gives up after 10 seconds (30 for files). An outage shows an error and never counts as being signed out.
+- Traces are cleaned by an allowlist in `src/lib/observability/privateSpans.ts` before any exporter sees them, because addresses can hold patient IDs and invitation tokens.
 - Security headers include CSP, HSTS and frame denial. Two-step sign-in is offered to all staff and required for platform admins. Once set up, the database refuses sessions that have not completed it.
 - People are signed out after 30 minutes without input (`src/config/session.ts`), with a warning 2 minutes before. The browser runs the timer, and `proxy.ts` ends idle sessions if the browser was closed. Only real input counts as activity, so screens that refresh themselves do not keep a session alive.
 - Database permission checks require a live session, so signing out takes effect there at once.
@@ -329,3 +333,4 @@ No FHIR server is planned for the MVP. The schema keeps the mapping possible thr
 | D12 | Read `auth.sessions` in permission checks | Trust tokens until they expire | Immediate sign-out; depends on a Supabase-managed table, so recheck after Supabase Auth upgrades |
 | D13 | Own calendar pages instead of FullCalendar | FullCalendar 7 | No client code or new dependency, keyboard access, and a free column per doctor. Costs drag and drop |
 | D14 | Patient search through a server action | Search text in the URL | Names, phones and CNICs stay out of browser history and request logs |
+| D15 | `@vercel/otel` with our own privacy filter | A monitoring vendor's SDK | Works with any OpenTelemetry service. Next.js's own fetch spans are off because they contain addresses |

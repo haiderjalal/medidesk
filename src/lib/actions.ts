@@ -28,9 +28,9 @@ export async function runAction<S extends z.ZodType, T>(
   } catch (error) {
     unstable_rethrow(error);
     const appError = error instanceof AppError ? error : new AppError("UNEXPECTED", { cause: error });
-    if (appError.code === "UNEXPECTED") {
+    if (appError.code === "UNEXPECTED" || appError.code === "UNAVAILABLE") {
       const cause = appError.cause as { code?: string; name?: string } | undefined;
-      logger.error("action_failed", { action: name, cause: cause?.code || cause?.name || "unknown" });
+      logger.error("action_failed", { action: name, code: appError.code, cause: cause?.code || cause?.name || "unknown" });
     }
     return { success: false, code: appError.code, message: appError.message };
   }

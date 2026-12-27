@@ -1,1 +1,1 @@
-export { PageSkeleton as default } from "@/components/shared/PageSkeleton";
+export { ClinicSkeleton as default } from "@/components/shared/ClinicSkeleton";

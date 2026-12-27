@@ -40,7 +40,7 @@ Everything here is tested in PGlite and with component tests, and its screens we
 | Services, weekly hours, leave, holidays, extra hours | Built |
 | Booking, moving, cancelling, check-in, no-show, repeat bookings | Built. PGlite uses one connection, so **truly simultaneous booking still needs a test on real PostgreSQL** |
 | Calendar (day, week, month), daily list, waiting room | Built without FullCalendar (ARCHITECTURE.md D13) |
-| Load test with realistic volumes (R14) | Not done |
+| Load test with realistic volumes (R14) | Main queries measured in-process with 100,000 made-up patients (`npm run test:load`). Not done against real Supabase or with many users at once |
 | Patient photo, data import, telling patients about changes | Not built |
 
 Defaults applied, to be confirmed: Q5 (a walk-in gets a token, not a slot), Q6 (no overbooking), Q7 (staff bookings start confirmed).

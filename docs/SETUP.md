@@ -18,6 +18,7 @@ Apply the files in `supabase/migrations` in name order, using **one** of these m
 8. `20261227000800_patient_documents.sql`
 9. `20261227000900_services_and_hours.sql`
 10. `20261227001000_appointments.sql`
+11. `20261228001100_faster_patient_search.sql` (speed only: the app also works without it)
 
 Apply migrations **before** deploying the code that uses them. Migration 8 also creates the private storage bucket `patient-documents` and its access rules. Check under Storage that the bucket exists and is not public.
 
@@ -73,3 +74,11 @@ If someone loses their only authenticator, confirm who they are first, then remo
 `npm test` applies the migrations to an in-process PostgreSQL (PGlite) with a small stand-in for Supabase's roles, default grants and `auth.uid()`. It runs without Docker or a network.
 
 It does not cover Supabase Auth, PostgREST query syntax, Storage, or true simultaneous connections. Those need a run against a real development project.
+
+## Response times and tracing
+
+Each request writes a `request_timed` log line with its route, status and duration. Collect `durationMs` for `stage: "page"` to work out P95.
+
+Full traces are sent nowhere until you choose a destination: a tracing integration in Vercel, or any OpenTelemetry service through `OTEL_EXPORTER_OTLP_ENDPOINT` (and `OTEL_EXPORTER_OTLP_HEADERS` for its key). Traces hold route names and timings only.
+
+`npm run test:load` measures the main queries against 100,000 made-up patients in an in-process database. It is not part of `npm test`, and does not replace a load test against real Supabase.

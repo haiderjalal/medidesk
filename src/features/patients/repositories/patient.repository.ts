@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { ConsentInput, ContactInput, IdentifierInput, RegisterPatientInput, SearchPatientsInput, UpdatePatientInput } from "@/features/patients/schemas/patientSchemas";
 import { AppError, fromDatabaseError } from "@/lib/errors";
+import { readPage, toRange, type PageOf, type PageRequest } from "@/lib/paging";
 import { createUserClient } from "@/lib/supabase/server";
 
 const status = z.enum(["active", "archived", "deceased"]);
@@ -199,12 +200,12 @@ export async function revealIdentifier(clinicId: string, identifierId: string): 
   return z.string().parse(data);
 }
 
-export async function listConsents(clinicId: string, patientId: string): Promise<PatientConsent[]> {
-  const { data, error } = await (await createUserClient())
-    .from("patient_consents").select("id, type, version, given, method, recorded_by, created_at")
-    .eq("clinic_id", clinicId).eq("patient_id", patientId).order("created_at", { ascending: false }).limit(50);
-  if (error) throw fromDatabaseError(error);
-  return z.array(consentSchema).parse(data);
+export async function listConsents(clinicId: string, patientId: string, request: PageRequest): Promise<PageOf<PatientConsent>> {
+  const answer = await (await createUserClient())
+    .from("patient_consents").select("id, type, version, given, method, recorded_by, created_at", { count: "exact" })
+    .eq("clinic_id", clinicId).eq("patient_id", patientId)
+    .order("created_at", { ascending: false }).order("id").range(...toRange(request));
+  return readPage(answer, (rows) => z.array(consentSchema).parse(rows));
 }
 
 export async function addConsent(input: ConsentInput): Promise<void> {

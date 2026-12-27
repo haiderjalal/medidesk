@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
@@ -43,7 +44,8 @@ const clinicSchema = z.object({ id: z.uuid(), name: z.string(), slug: z.string()
 /** Verified with Supabase Auth on each request, not merely decoded from the cookie. */
 export const getAuthenticatedUser = cache(async (): Promise<AuthenticatedUser | null> => {
   const { auth } = await createUserClient();
-  const { data } = await auth.getUser();
+  const { data, error } = await auth.getUser();
+  if (isAuthRetryableFetchError(error)) throw new AppError("UNAVAILABLE", { cause: error });
   if (!data.user?.email) return null;
   const { data: token } = await auth.getClaims();
   return {

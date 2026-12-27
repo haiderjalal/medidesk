@@ -6,6 +6,7 @@ import { z } from "zod";
 import { MEMBER_STATUSES, type MemberStatus, type SaveRoleInput } from "@/features/staff/schemas/staffSchemas";
 import { fromDatabaseError } from "@/lib/errors";
 import { PERMISSION_KEYS, type PermissionKey } from "@/lib/permissions/keys";
+import { cacheReferenceList } from "@/lib/sharedCache";
 import { createUserClient } from "@/lib/supabase/server";
 
 const roleSchema = z.object({
@@ -84,9 +85,12 @@ export async function getMember(clinicId: string, memberId: string): Promise<Mem
 }
 
 export async function listPermissions(): Promise<Permission[]> {
-  const { data, error } = await (await createUserClient()).from("permissions").select("key, description").order("key");
-  throwOnError(error);
-  return z.array(permissionSchema).parse(data);
+  const supabase = await createUserClient();
+  return cacheReferenceList("permissions", async () => {
+    const { data, error } = await supabase.from("permissions").select("key, description").order("key");
+    throwOnError(error);
+    return z.array(permissionSchema).parse(data);
+  });
 }
 
 export async function listOverrides(clinicId: string, memberId: string): Promise<PermissionOverride[]> {

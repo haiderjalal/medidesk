@@ -11,6 +11,7 @@ import {
 import { registerNewPatient, type RegistrationResult } from "@/features/patients/services/registration.service";
 import { runAction } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/guards";
+import { enforceUserLimit } from "@/lib/security/userLimits";
 import type { ActionResult } from "@/types/action";
 
 const refreshPatient = (patientId: string) => revalidatePath(`/app/patients/${patientId}`, "layout");
@@ -19,6 +20,7 @@ const refreshPatient = (patientId: string) => revalidatePath(`/app/patients/${pa
 export async function searchPatientsAction(input: unknown): Promise<ActionResult<{ patients: PatientSummary[]; total: number }>> {
   return runAction("search_patients", searchPatientsSchema, input, async (data) => {
     await requirePermission(data.clinicId, "patients.read");
+    await enforceUserLimit("search_patients");
     return searchPatients(data);
   });
 }
@@ -89,6 +91,7 @@ export async function removeIdentifierAction(input: unknown): Promise<ActionResu
 export async function revealIdentifierAction(input: unknown): Promise<ActionResult<string>> {
   return runAction("reveal_patient_identifier", patientItemSchema, input, async ({ clinicId, itemId }) => {
     await requirePermission(clinicId, "patients.read");
+    await enforceUserLimit("reveal_identifier");
     return revealIdentifier(clinicId, itemId);
   });
 }

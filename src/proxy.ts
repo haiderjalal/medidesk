@@ -1,10 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { ACTIVITY_COOKIE, isSessionIdle } from "@/lib/auth/activity";
 import { getEnv } from "@/lib/env";
 import { buildContentSecurityPolicy } from "@/lib/security/contentSecurityPolicy";
 import { sessionCookieOptions } from "@/lib/supabase/cookies";
+import { supabaseFetch } from "@/lib/supabase/fetch";
 
 const SIGNED_IN_PREFIXES = ["/app", "/platform", "/portal", "/onboarding", "/select-clinic", "/two-step", "/account"];
 
@@ -24,7 +26,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
     cookieOptions: sessionCookieOptions(env.SITE_URL),
-    global: { headers: { "User-Agent": request.headers.get("user-agent") ?? "" } },
+    global: { fetch: supabaseFetch, headers: { "User-Agent": request.headers.get("user-agent") ?? "" } },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (values, headers) => {
@@ -35,7 +37,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getUser();
   const isIdle = data.user !== null && isSessionIdle(request.cookies.get(ACTIVITY_COOKIE)?.value);
   if (isIdle) {
     await supabase.auth.signOut({ scope: "local" });
@@ -50,7 +52,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const { pathname } = request.nextUrl;
   const needsUser = SIGNED_IN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-  if ((!data.user || isIdle) && needsUser) {
+  // When Supabase does not answer, the person is not signed out. The page checks again and shows an error.
+  const isSignedOut = !data.user && !isAuthRetryableFetchError(error);
+  if ((isSignedOut || isIdle) && needsUser) {
     const target = isIdle ? "/login?reason=idle" : `/login?next=${encodeURIComponent(pathname)}`;
     const redirect = NextResponse.redirect(new URL(target, request.url));
     for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
