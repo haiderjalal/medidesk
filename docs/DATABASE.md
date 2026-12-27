@@ -1,0 +1,328 @@
+# MediDesk: Database Design
+
+Status: **approved 2026-12-27**. Phase 1 migrations are written and tested locally, not yet applied to Supabase.
+Last updated: 2026-12-27
+Related: [ARCHITECTURE.md](ARCHITECTURE.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
+
+The draft schema supplied with the spec is the starting point. Section 2 lists what must change in it, and section 5 describes every table. SQL here illustrates the design; the migrations will be the source of truth.
+
+## 1. Conventions
+
+- UUID primary keys (`gen_random_uuid()`), `snake_case`, plural table names.
+- `created_at` and `updated_at` (`timestamptz`, UTC) on mutable tables. Append-only tables have only `created_at`.
+- `clinic_id uuid not null` on every tenant-owned table.
+- Status columns are `text` with a `CHECK` list, which is easier to change than an enum.
+- Money is `bigint` paisa with a `_minor` suffix. Quantities are `numeric`.
+- Calendar dates (birth date, holidays) are `date`. Working hours are local `time`, interpreted in the clinic's timezone.
+- Tenant tables use `ON DELETE RESTRICT`. Records are archived, not deleted.
+- Every foreign key has a supporting index, normally starting with `clinic_id`.
+
+## 2. Required changes to the draft schema
+
+### Integrity and security
+
+| # | Problem in the draft | Change |
+|---|---|---|
+| 1 | Single-column foreign keys let clinic A's appointment reference clinic B's patient | Composite keys: `(clinic_id, patient_id)` → `patients(clinic_id, id)` |
+| 2 | A diagnosis can name one patient and a consultation belonging to another | Clinical children reference `consultations(clinic_id, patient_id, id)` |
+| 3 | `doctor_id` has no stated target | Composite key to `doctor_profiles(clinic_id, user_id)` |
+| 4 | `clinic_members.role_id` can point to another clinic's custom role | Trigger: the role is a system role or belongs to the same clinic |
+| 5 | Nothing prevents overlapping appointments | Exclusion constraint (section 4) |
+| 6 | Freezing a note leaves its vitals, diagnoses and template answers editable | Triggers freeze all of them on signing |
+| 7 | Status fields are free text | `CHECK` constraints |
+
+### Missing data
+
+| # | Gap | Change |
+|---|---|---|
+| 8 | Chief complaint, symptoms, history, examination and follow-up have no columns | Added to `clinical_notes` |
+| 9 | `medications` is a drug catalogue, so a patient's *current* medications have nowhere to go | New `patient_medications` |
+| 10 | No structured medical history (chronic, surgical, family) | New `patient_medical_history` |
+| 11 | No doctor registration number, qualification or signature for prescriptions | New `doctor_profiles` |
+| 12 | Invoices are not linked to a visit or doctor, so revenue by doctor is impossible | `invoices.appointment_id`, `consultation_id`; `invoice_items.doctor_id` |
+| 13 | Status history does not record rescheduling | Old and new times added |
+| 14 | Leave requires a doctor, so clinic holidays need one row per doctor | `availability_exceptions.doctor_id` nullable: null means the whole clinic |
+| 15 | No invitations, though staff join by invitation | New `clinic_invitations` |
+| 16 | No safe numbering for patients, invoices and prescriptions | New `clinic_counters` |
+| 17 | Exact birth dates are often unknown | `patients.dob_is_estimated` |
+| 18 | Child patients have no guardian | `patient_contacts.is_guardian` |
+| 19 | Support requests, time-limited support access and platform settings have no tables | New `support_requests`, `support_access_grants`, `platform_settings` |
+| 20 | Usage limits have nothing to measure | New `usage_counters` |
+
+### Contradictions resolved
+
+- **Emergency contacts** appear both on `patients` and in `patient_contacts`. Only `patient_contacts` is kept.
+- **Templates**: the spec lists a `clinical_template_fields` table, while the draft uses `schema jsonb`. The JSON is kept, and the fields table is dropped, because a version must be captured whole.
+- **Template ownership**: the diagram links templates to `clinic_specialties`; the draft links them to `medical_specialties`. Composite key `(clinic_id, specialty_id)` → `clinic_specialties` satisfies both.
+
+## 3. Relationships
+
+```mermaid
+erDiagram
+  clinics ||--o{ clinic_members : employs
+  profiles ||--o{ clinic_members : joins
+  clinic_members ||--o| doctor_profiles : "practises as"
+  roles ||--o{ clinic_members : assigned
+  clinics ||--o{ patients : owns
+  clinics ||--o{ subscriptions : subscribes
+  patients ||--o{ patient_portal_accounts : "linked login"
+  patients ||--o{ appointments : books
+  doctor_profiles ||--o{ appointments : attends
+  services ||--o{ appointments : "booked as"
+  appointments ||--o| consultations : "results in"
+  appointments ||--o| waiting_queue : "checked in"
+  patients ||--o{ consultations : receives
+  consultations ||--o{ clinical_notes : contains
+  clinical_notes ||--o{ clinical_note_versions : versions
+  consultations ||--o{ vitals : records
+  consultations ||--o{ diagnoses : records
+  consultations ||--o{ clinical_template_responses : captures
+  consultations ||--o{ prescriptions : creates
+  prescriptions ||--o{ prescription_items : includes
+  patients ||--o{ invoices : receives
+  invoices ||--o{ invoice_items : contains
+  invoices ||--o{ payment_allocations : "settled by"
+  payments ||--o{ payment_allocations : funds
+  payments ||--o{ refunds : "refunded by"
+  refunds ||--o{ payment_allocations : reverses
+```
+
+## 4. Core patterns
+
+### Tenant-safe references
+
+```sql
+-- parent
+unique (clinic_id, id)
+-- child
+foreign key (clinic_id, patient_id) references patients (clinic_id, id)
+```
+
+When an optional reference such as `location_id` is null, PostgreSQL skips the check, which is the behaviour we want.
+
+### No overlapping appointments
+
+```sql
+create extension if not exists btree_gist with schema extensions;
+
+alter table appointments
+  add constraint appointments_time_valid check (ends_at > starts_at),
+  add constraint appointments_no_doctor_overlap
+  exclude using gist (
+    clinic_id with =,
+    doctor_id with =,
+    tstzrange(starts_at, ends_at, '[)') with &&
+  )
+  where (status in ('pending', 'confirmed', 'checked_in', 'in_progress'));
+```
+
+`[)` allows back-to-back bookings. The rule applies within one clinic. A doctor double-booked across *two* clinics is not blocked, because reporting that conflict would reveal one clinic's schedule to the other.
+
+### Permission helpers
+
+```sql
+create function private.has_permission(p_clinic_id uuid, p_key text)
+returns boolean language sql stable security definer set search_path = ''
+as $$ /* active membership; role permissions + grants - denials */ $$;
+
+create policy patients_select on public.patients
+  for select to authenticated
+  using ((select private.has_permission(clinic_id, 'patients.read')));
+```
+
+Every helper starts from `private.current_user_id()`, which is null while a second sign-in step is owed or once the session has ended.
+
+Helpers live in a `private` schema the API does not expose. Being `security definer`, they also avoid the recursion that occurs when a policy on `clinic_members` queries `clinic_members`. Because the check takes a row's `clinic_id`, it can run per row; if load tests show a cost, policies switch to `clinic_id in (select private.clinics_with_permission('patients.read'))`, which runs once per query.
+
+### Workflow functions
+
+Each is `security definer` with an empty `search_path`, takes the caller from `auth.uid()` (never from a parameter), checks permission first, and is executable only by the roles that need it.
+
+| Function | Atomic work |
+|---|---|
+| `update_member`, `set_member_permission`, `save_clinic_role` | Access changes with escalation checks and audit |
+| `save_doctor_profile`, `set_clinic_specialties` | Blocked when the clinic is read-only; replaced specialties are deactivated, not deleted |
+| `platform_set_clinic_status`, `platform_extend_subscription` | Platform actions with a required reason and audit |
+| `create_clinic` | Clinic, owner membership, default location, counters, trial subscription |
+| `accept_invitation` | Validates token hash and email, creates membership |
+| `book_appointment`, `reschedule_appointment`, `change_appointment_status` | Availability, write, history, audit, outbox |
+| `sign_clinical_note`, `amend_clinical_note` | Version snapshot, freeze, audit |
+| `sign_prescription`, `void_prescription` | Doctor check, number, freeze, audit |
+| `issue_invoice`, `void_invoice` | Totals, number, ledger, audit |
+| `record_payment` | Locks invoices, payment, allocations, ledger, audit |
+| `record_refund` | Limits to refundable amount, negative allocations, ledger, audit |
+| `claim_notifications` | Claims due rows with `SKIP LOCKED` (job runner only) |
+
+### Numbering
+
+`clinic_counters` holds one row per clinic and kind. `UPDATE ... RETURNING` inside the business transaction gives gap-free numbers that are unique within the clinic (for example `INV-000123`), at the cost of briefly serialising that clinic's issuing.
+
+### Invoice balance
+
+```text
+balance = total_minor - sum(payment_allocations.amount_minor)
+```
+
+Payment allocations are positive, and refund allocations are negative with a `refund_id`. Paid, partially paid and overdue are derived in a `security_invoker` view, so RLS still applies.
+
+## 5. Table catalogue
+
+Access key: **R** = read permission required, **F** = written only through functions, **A** = append-only. "Phase" is when the migration is created.
+
+### Platform and access
+
+| Table | Purpose and key rules | Access | Phase |
+|---|---|---|---|
+| `profiles` | One per auth user. Users read and edit their own; colleagues see name and avatar | own | 1 |
+| `platform_admins` | `user_id`, status. Changed only by migration or an existing admin | F | 1 |
+| `platform_settings` | Key and JSON value | admin | 7 |
+| `clinics` | As drafted, plus `is_public`. Unique `slug`, reserved words blocked | member | 1 |
+| `clinic_members` | As drafted. Unique `(clinic_id, user_id)`. Status: active, suspended, removed (invitations are separate). Last owner protected | R `staff.manage` | 1 |
+| `clinic_invitations` | Email, role, **hashed** token, expiry, accepted time | F | 1 |
+| `doctor_profiles` | Unique `(clinic_id, user_id)`; registration number, qualifications, specialty, signature path, public flag | R | 1 |
+| `roles`, `permissions`, `role_permissions` | System roles have null `clinic_id` and are read-only to clinics | R | 1 |
+| `member_permissions` | Per-member `grant` or `deny` | `staff.manage` | 1 |
+| `subscription_plans` | As drafted. `limits` and `features` validated by a shared schema | read all | 1 |
+| `subscriptions` | As drafted. Status: trialing, active, past_due, suspended, cancelled. One current per clinic (partial unique index) | F | 1 |
+| `subscription_events` | History of subscription changes | A | 1 |
+| `usage_counters` | Clinic, metric, period, value | F | 7 |
+| `support_requests` | Clinic, subject, status, messages | R | 7 |
+| `support_access_grants` | Admin, clinic, reason, approving owner, `expires_at`, revoked time | F | 7 |
+
+### Patients
+
+| Table | Purpose and key rules | Access | Phase |
+|---|---|---|---|
+| `patients` | As drafted, with `phone_e164`, `dob_is_estimated`, `photo_path`, and status active, archived or deceased. Unique `(clinic_id, patient_number)`. Phone is **not** unique: families share one | `patients.*` | 2 |
+| `patient_contacts` | Name, relationship, phone, emergency and guardian flags | `patients.*` | 2 |
+| `patient_identifiers` | CNIC, B-Form, passport, other. Unique `(clinic_id, type, value)`. Shown masked; reveal is logged | `patients.*` | 2 |
+| `patient_consents` | Type, version, given or withdrawn, method, recorder | A | 2 |
+| `patient_medical_history` | Category, description, onset, status | `consultations.*` | 2 |
+| `allergies` | As drafted. Severity checked. Status active, resolved or entered_in_error | `consultations.*` | 2 |
+| `patient_medications` | Current and past medication, dose, start, stop | `consultations.*` | 2 |
+| `documents` | As drafted, plus category, size, checksum, `portal_released_at`, archived time | `documents.*` | 2 |
+| `patient_portal_accounts` | User, clinic, patient, relationship (self or guardian), verified time, status | F | 6 |
+
+Duplicate detection returns candidates by exact phone or identifier and by trigram name similarity (`pg_trgm`). It warns and never merges.
+
+### Clinic operations
+
+| Table | Purpose and key rules | Access | Phase |
+|---|---|---|---|
+| `clinic_locations` | Name, address, phone, active. Every clinic starts with one | R | 1 |
+| `services` | As drafted. Duration > 0, fee >= 0 | `services.manage` | 3 |
+| `doctor_services` | As drafted. Unique `(clinic_id, doctor_id, service_id)` | `services.manage` | 3 |
+| `doctor_availability` | As drafted. Weekday 0 to 6. A break is the gap between two rows | `availability.manage` | 3 |
+| `availability_exceptions` | Leave, holiday or extra hours. Null doctor = whole clinic | `availability.manage` | 3 |
+| `appointments` | As drafted, plus `recurrence_group_id`, `cancelled_reason`, `idempotency_key` | R, F | 3 |
+| `appointment_status_history` | Status and time changes, actor, reason | A, F | 3 |
+| `waiting_queue` | Patient, optional appointment, doctor, date, token number, priority, status, timestamps. Unique token per clinic, doctor and day | `queue.manage`, F | 3 |
+
+### Clinical
+
+| Table | Purpose and key rules | Access | Phase |
+|---|---|---|---|
+| `medical_specialties` | Platform list. Unique `code` | read all | 1 |
+| `clinic_specialties` | Unique `(clinic_id, specialty_id)` | `clinic.settings.manage` | 1 |
+| `consultations` | As drafted. Status: open, completed, cancelled. At most one per appointment. Unique `(clinic_id, patient_id, id)` | `consultations.*` | 4 |
+| `clinical_notes` | Working draft: SOAP fields plus chief complaint, symptoms, history, examination, follow-up. Frozen when signed | R, F to sign | 4 |
+| `clinical_note_versions` | Full JSON snapshot, version, author, reason. Unique `(note_id, version_number)` | A, F | 4 |
+| `vitals` | As drafted. Blood pressure is two rows. Plausible ranges checked in the app | `consultations.*` | 4 |
+| `diagnoses` | As drafted. Coding optional. Status: provisional, confirmed, ruled_out | `consultations.*` | 4 |
+| `medications` | Catalogue. Null clinic = platform entry | read | 4 |
+| `prescriptions` | As drafted, plus `voided_at`, reason and `replaces_id`. Status: draft, signed, voided. Number assigned on signing | R, F to sign | 4 |
+| `prescription_items` | As drafted, plus `refills`, `sort_order`. Name and strength are snapshots | with parent | 4 |
+| `prescription_templates` | Saved item sets per clinic or doctor | `prescriptions.create` | 4 |
+| `clinical_template_categories` | Grouping | `templates.manage` | 7 |
+| `clinical_templates` | One row per version: `template_key`, `version`, `schema`. Unique `(clinic_id, template_key, version)`. Published rows are immutable | `templates.manage` | 4 |
+| `clinical_template_responses` | Exact template row used, plus answers | `consultations.*` | 4 |
+| `clinical_procedures` | Procedure, date, performer, outcome | `consultations.*` | 7 |
+| `referrals`, `lab_requests`, `lab_results` | Listed in the spec without columns or workflow. **Needs requirements** before design | TBD | later |
+
+### Financial
+
+| Table | Purpose and key rules | Access | Phase |
+|---|---|---|---|
+| `invoices` | As drafted, plus visit links, `due_at`, `voided_at`, reason. Status: draft, issued, voided. `total = subtotal - discount + tax`, all >= 0 | `invoices.*`, F | 5 |
+| `invoice_items` | As drafted, plus `doctor_id`. Frozen on issue | with parent | 5 |
+| `payments` | As drafted. Amount > 0. Methods: cash, bank_transfer, card, jazzcash, easypaisa, other | A, F | 5 |
+| `payment_allocations` | Signed amount: positive without `refund_id`, negative with | A, F | 5 |
+| `refunds` | As drafted, plus method and time. Total never exceeds the payment | A, F | 5 |
+| `financial_transactions` | Journal of issue, void, payment and refund events, written in the same transaction. A test reconciles it with the source tables | A, F | 5 |
+
+### Communication, security and jobs
+
+| Table | Purpose and key rules | Access | Phase |
+|---|---|---|---|
+| `notification_templates` | Event, channel, language, body. Null clinic = default | `clinic.settings.manage` | 6 |
+| `notification_preferences` | Per patient or user, by event and channel | own | 6 |
+| `notifications` | Outbox: recipient, event, payload without clinical data, `send_after`, attempts, status, unique `idempotency_key` | F | 3 |
+| `intake_forms`, `intake_form_responses` | Versioned definition and submitted answers. Staff review before anything enters the record | R | 6 |
+| `webhook_events` | Provider, unique event ID, processed time | server only | when needed |
+| `audit_logs` | As drafted, plus `request_id`. Metadata lists changed field *names*, not clinical values | A; `audit.read` | 1 |
+| `data_access_logs` | As drafted | A; `audit.read` | 2 |
+| `security_events` | Failed logins, denied access, rate limits | A; admin | 1 |
+| `rate_limits` | Key hash, window, count | server only | 1 |
+| `clinic_counters` | Clinic, kind, next value | F | 1 |
+| `data_export_jobs` | Requester, scope, status, file path, expiry | F | 8 |
+
+## 6. Row Level Security
+
+- RLS is enabled in the **same migration** that creates each table. A CI test fails if any `public` table lacks it.
+- `anon` has no table access. Public pages call `get_public_clinic(slug)`, `get_public_slots(...)` and `request_public_booking(...)`, which return only published fields.
+- `authenticated` gets only the operations a table needs. No tenant table grants `DELETE`, except draft child rows such as unsigned prescription items.
+- UPDATE policies have both `USING` and `WITH CHECK`, so a row cannot be moved to another clinic. `clinic_id` is immutable by trigger.
+- Patient policies are separate from staff policies and require release where applicable.
+- Storage policies read the clinic ID from the object path and apply the same helper.
+
+### Required database tests
+
+For every tenant table, using two clinics and each role:
+
+1. A member of clinic A cannot select, insert, update or delete clinic B's rows.
+2. A clinic A row cannot reference a clinic B parent.
+3. A receptionist cannot read clinical tables, even through the Data API.
+4. A suspended member loses access immediately.
+5. A user in both clinics has the correct, separate permissions in each.
+6. A platform admin with no grant sees no clinical rows, and an expired grant gives none.
+7. Signed notes and prescriptions, and all append-only tables, reject changes.
+8. Two simultaneous bookings: exactly one succeeds. Two simultaneous payments: no over-allocation.
+
+## 7. Indexes beyond keys
+
+| Table | Index | Serves |
+|---|---|---|
+| `patients` | `(clinic_id, phone_e164)`; trigram on `full_name` | Search, duplicates |
+| `appointments` | `(clinic_id, starts_at)`, `(clinic_id, doctor_id, starts_at)`, `(clinic_id, patient_id, starts_at desc)` | Calendar, history |
+| `consultations` | `(clinic_id, patient_id, consultation_date desc)` | Timeline |
+| `invoices` | `(clinic_id, issued_at)`, `(clinic_id, patient_id)` | Reports, balances |
+| `payments` | `(clinic_id, received_at)` | Daily collection |
+| `notifications` | `(send_after)` where status is pending | Job runner |
+| `audit_logs`, `data_access_logs` | `(clinic_id, created_at desc)` | Log viewer |
+
+Reports group by clinic-local day: `received_at at time zone clinics.timezone`.
+
+## 8. Migrations, seed data and retention
+
+- One concern per migration, forward-only in production, with a corrective migration for mistakes.
+- Types are generated from the schema, and CI fails if they drift.
+- Reference data (permissions, system roles, specialties, plans) ships in migrations. `seed.sql` contains only labelled demo data and never runs in production.
+- Retention periods for clinical, financial and audit data are **undecided** and need legal input. Until then nothing is purged.
+- Deleting an account anonymises the login. Clinical and financial records stay under the clinic's retention policy.
+
+## 9. FHIR mapping
+
+| FHIR resource | MediDesk source |
+|---|---|
+| Patient | `patients`, `patient_contacts`, `patient_identifiers` |
+| Practitioner | `profiles`, `doctor_profiles` |
+| Organization | `clinics` |
+| Appointment | `appointments` |
+| Encounter | `consultations` |
+| Observation | `vitals`, structured template responses |
+| Condition | `diagnoses`, `patient_medical_history` |
+| AllergyIntolerance | `allergies` |
+| Medication | `medications` |
+| MedicationRequest | `prescriptions`, `prescription_items` |
+| DiagnosticReport | `lab_results` (later) |
+| DocumentReference | `documents` |
