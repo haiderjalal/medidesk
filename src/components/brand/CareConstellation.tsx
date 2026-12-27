@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactElement } from "react";
 
-import { LogoMark } from "@/components/brand/Logo";
 import { getSpecialtyStyle } from "@/config/specialties";
 
 const NODES = [
@@ -13,24 +12,16 @@ const NODES = [
   { name: "Dermatology", x: 17, y: 22 },
 ];
 
-/** The brand illustration: every specialty connected to one desk. */
+/** The specialties around the cross that the strands weave. Fills its parent. */
 export function CareConstellation(): ReactElement {
   return (
-    <div aria-hidden="true" className="relative mx-auto aspect-square w-full max-w-88">
-      <svg viewBox="0 0 100 100" className="absolute inset-0 size-full" fill="none" stroke="#fff">
-        <circle cx="50" cy="50" r="41" strokeOpacity="0.18" strokeWidth="0.4" />
-        <circle cx="50" cy="50" r="26" strokeOpacity="0.25" strokeWidth="0.4" strokeDasharray="1.500 2" />
-        {NODES.map(({ name, x, y }) => <line key={name} x1="50" y1="50" x2={x} y2={y} strokeOpacity="0.35" strokeWidth="0.4" />)}
-      </svg>
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[2rem] bg-white/15 p-4 ring-1 ring-white/30">
-        <LogoMark className="size-20" />
-      </div>
+    <div aria-hidden="true" className="relative size-full">
       {NODES.map(({ name, x, y }, index) => {
         const { icon: Icon, accent } = getSpecialtyStyle(name);
         return (
           <div key={name} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${y}%` }}>
-            <div className="node-bob rounded-2xl bg-white p-1.5 shadow-lift" style={{ "--accent": accent, "--float-delay": `${-index * 0.9}s` } as CSSProperties}>
-              <span className="accent-tile block rounded-xl p-2.5"><Icon size={24} /></span>
+            <div className="node-bob rounded-2xl bg-white p-1 shadow-lift sm:p-1.5" style={{ "--accent": accent, "--float-delay": `${-index * 0.9}s` } as CSSProperties}>
+              <span className="accent-tile block rounded-xl p-2 sm:p-2.5"><Icon size={24} /></span>
             </div>
           </div>
         );

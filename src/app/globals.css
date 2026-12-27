@@ -25,6 +25,8 @@
   --color-danger-text: #a12b2b;
   --color-danger-soft: #fbeaea;
 
+  --color-stage: #06182b;
+
   --color-background: #f5f7fa;
   --color-surface: #ffffff;
   --color-foreground: #18283d;
@@ -63,6 +65,11 @@
   body {
     @apply bg-background text-foreground font-sans text-sm antialiased;
   }
+  /* Dark scrollbar, and no white edge when the page is pulled past its end. */
+  html:has(.dark-page) {
+    color-scheme: dark;
+    background: var(--color-stage);
+  }
   h1, h2, h3 {
     @apply font-heading;
   }
@@ -78,6 +85,11 @@
 }
 @utility link {
   @apply text-primary rounded-sm font-medium underline decoration-secondary/40 underline-offset-4 transition-colors hover:decoration-secondary;
+}
+
+/* Text on the dark stage stays readable where strands pass behind it. */
+@utility stage-scrim {
+  background: radial-gradient(closest-side, rgb(6 24 43 / 0.85), rgb(6 24 43 / 0.55) 55%, transparent);
 }
 
 /* Decorative motion. Only transform and opacity, so the browser can composite it. */
