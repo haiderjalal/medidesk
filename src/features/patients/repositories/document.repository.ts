@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { AppError, fromDatabaseError } from "@/lib/errors";
+import { readPage, toRange, type PageOf, type PageRequest } from "@/lib/paging";
 import { createUserClient } from "@/lib/supabase/server";
 
 const BUCKET = "patient-documents";
@@ -33,12 +34,12 @@ export interface NewDocument {
   checksum: string;
 }
 
-export async function listDocuments(clinicId: string, patientId: string): Promise<PatientDocument[]> {
-  const { data, error } = await (await createUserClient())
-    .from("documents").select("id, title, category, file_name, mime_type, size_bytes, uploaded_by, created_at, archived")
-    .eq("clinic_id", clinicId).eq("patient_id", patientId).order("created_at", { ascending: false }).limit(200);
-  if (error) throw fromDatabaseError(error);
-  return z.array(documentSchema).parse(data);
+export async function listDocuments(clinicId: string, patientId: string, request: PageRequest & { archived: boolean }): Promise<PageOf<PatientDocument>> {
+  const answer = await (await createUserClient())
+    .from("documents").select("id, title, category, file_name, mime_type, size_bytes, uploaded_by, created_at, archived", { count: "exact" })
+    .eq("clinic_id", clinicId).eq("patient_id", patientId).eq("archived", request.archived)
+    .order("created_at", { ascending: false }).order("id").range(...toRange(request));
+  return readPage(answer, (rows) => z.array(documentSchema).parse(rows));
 }
 
 /** Storage accepts the file only because the row exists; the row is listed only once the file does. */

@@ -10,6 +10,7 @@ import { uploadDocument } from "@/features/patients/services/document.service";
 import { runAction } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/guards";
 import { getToday } from "@/lib/dates/format";
+import { enforceUserLimit } from "@/lib/security/userLimits";
 import type { ActionResult } from "@/types/action";
 
 const refreshHistory = (patientId: string) => revalidatePath(`/app/patients/${patientId}/history`);
@@ -54,6 +55,7 @@ export async function setMedicalStatusAction(input: unknown): Promise<ActionResu
 export async function uploadDocumentAction(form: FormData): Promise<ActionResult> {
   return runAction("upload_document", documentSchema, Object.fromEntries(form), async (data) => {
     await requirePermission(data.clinicId, "documents.create");
+    await enforceUserLimit("upload_document");
     await uploadDocument(data);
     refreshDocuments(data.patientId);
     return undefined;

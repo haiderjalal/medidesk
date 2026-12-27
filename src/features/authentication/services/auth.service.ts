@@ -1,12 +1,13 @@
 import "server-only";
 
-import type { AuthError } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type AuthError } from "@supabase/supabase-js";
 
 import { getEnv } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { createUserClient } from "@/lib/supabase/server";
 
 function toAppError(error: AuthError): AppError {
+  if (isAuthRetryableFetchError(error)) return new AppError("UNAVAILABLE", { cause: error });
   switch (error.code) {
     case "invalid_credentials":
       return new AppError("INVALID_CREDENTIALS");

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { BookAppointmentInput, OpenSlotsInput } from "@/features/appointments/schemas/appointmentSchemas";
 import { APPOINTMENT_STATUSES, type AppointmentStatus, type QueueStatus } from "@/features/appointments/status";
 import { fromDatabaseError } from "@/lib/errors";
+import { readPage, toRange, type PageOf, type PageRequest } from "@/lib/paging";
 import { createUserClient } from "@/lib/supabase/server";
 
 const SLOT_DAYS = 7;
@@ -76,11 +77,11 @@ export async function listAppointments(clinicId: string, range: { from: string; 
   return appointments;
 }
 
-export async function listPatientAppointments(clinicId: string, patientId: string): Promise<Appointment[]> {
-  const { data, error } = await (await createUserClient())
-    .from("appointments").select(COLUMNS).eq("clinic_id", clinicId).eq("patient_id", patientId).order("starts_at", { ascending: false }).limit(20);
-  if (error) throw fromDatabaseError(error);
-  return z.array(appointmentSchema).parse(data);
+export async function listPatientAppointments(clinicId: string, patientId: string, request: PageRequest): Promise<PageOf<Appointment>> {
+  const answer = await (await createUserClient())
+    .from("appointments").select(COLUMNS, { count: "exact" }).eq("clinic_id", clinicId).eq("patient_id", patientId)
+    .order("starts_at", { ascending: false }).order("id").range(...toRange(request));
+  return readPage(answer, (rows) => z.array(appointmentSchema).parse(rows));
 }
 
 export async function getAppointment(clinicId: string, id: string): Promise<{ appointment: Appointment; history: AppointmentHistoryEntry[] } | null> {

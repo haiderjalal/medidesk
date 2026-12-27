@@ -14,12 +14,15 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
-    "test:db": "vitest run tests/integration"
+    "test:db": "vitest run tests/integration",
+    "test:load": "vitest run --config vitest.load.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.29",
+    "@opentelemetry/api": "~1.9.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "@vercel/otel": "^2.3.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.96.0",

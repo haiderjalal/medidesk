@@ -18,8 +18,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ doc
     return new Response(null, { status: 302, headers: { ...HEADERS, Location: await createDocumentLink(clinic.id, documentId.data) } });
   } catch (error) {
     const appError = error instanceof AppError ? error : new AppError("UNEXPECTED");
-    if (appError.code === "UNEXPECTED") logger.error("open_document_failed", { cause: (appError.cause as { code?: string } | undefined)?.code ?? "unknown" });
-    const status = { UNAUTHENTICATED: 401, FORBIDDEN: 403, UNEXPECTED: 500 }[appError.code as string] ?? 404;
+    if (appError.code === "UNEXPECTED" || appError.code === "UNAVAILABLE") logger.error("open_document_failed", { cause: (appError.cause as { code?: string } | undefined)?.code ?? "unknown" });
+    const status = { UNAUTHENTICATED: 401, FORBIDDEN: 403, UNEXPECTED: 500, UNAVAILABLE: 503 }[appError.code as string] ?? 404;
     return new Response(appError.message, { status, headers: { ...HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
   }
 }

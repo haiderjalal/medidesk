@@ -3,6 +3,7 @@ const MESSAGES = {
   SECOND_STEP_REQUIRED: "Please enter the code from your authenticator app to continue.",
   INVALID_CODE: "That code did not work. Check your phone's clock is set automatically, then try the newest code.",
   TOO_MANY_AUTHENTICATORS: "You have reached the limit. Remove an authenticator you no longer use first.",
+  UNAVAILABLE: "MediDesk is not responding right now. If you were saving something, check whether it was saved before you try again.",
   FORBIDDEN: "You do not have permission to do this.",
   VALIDATION: "Please check the highlighted fields.",
   RATE_LIMITED: "Too many attempts. Please wait a few minutes and try again.",
@@ -62,9 +63,13 @@ interface DatabaseError {
   message: string;
 }
 
+/** How Supabase's client reports a request that timed out or never connected. */
+const NO_ANSWER = /^(?:AbortError|TimeoutError|TypeError|FetchError): /;
+
 /** Database functions raise stable codes as their message; anything else stays internal. */
 export function fromDatabaseError(error: DatabaseError): AppError {
   if (isErrorCode(error.message)) return new AppError(error.message, { cause: error });
+  if (NO_ANSWER.test(error.message)) return new AppError("UNAVAILABLE", { cause: error });
   if (error.code === "42501") return new AppError("FORBIDDEN", { cause: error });
   return new AppError("UNEXPECTED", { cause: error });
 }

@@ -1,8 +1,9 @@
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requirePagePlatformAdmin, requirePageUser, requirePlatformAdmin, requireUser } from "@/lib/auth/guards";
 
-const session = vi.hoisted(() => ({ signedIn: true, factors: [] as { status: string }[], aal: "aal1", isAdmin: false }));
+const session = vi.hoisted(() => ({ signedIn: true, factors: [] as { status: string }[], aal: "aal1", isAdmin: false, error: null as Error | null }));
 
 vi.mock("react", async (original) => ({ ...(await original<typeof import("react")>()), cache: <T>(fn: T): T => fn }));
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
@@ -15,7 +16,7 @@ vi.mock("@/lib/supabase/server", () => {
   return {
     createUserClient: async () => ({
       auth: {
-        getUser: async () => ({ data: { user: session.signedIn ? { id: "u", email: "u@example.test", factors: session.factors } : null } }),
+        getUser: async () => ({ data: { user: session.signedIn && !session.error ? { id: "u", email: "u@example.test", factors: session.factors } : null }, error: session.error }),
         getClaims: async () => ({ data: { claims: { aal: session.aal } } }),
       },
       from: () => query,
@@ -23,7 +24,7 @@ vi.mock("@/lib/supabase/server", () => {
   };
 });
 
-beforeEach(() => Object.assign(session, { signedIn: true, factors: [], aal: "aal1", isAdmin: false }));
+beforeEach(() => Object.assign(session, { signedIn: true, factors: [], aal: "aal1", isAdmin: false, error: null }));
 
 describe("second sign-in step", () => {
   it("is not asked of people without an authenticator", async () => {
@@ -56,4 +57,10 @@ describe("second sign-in step", () => {
     await expect(requireUser()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
     await expect(requirePageUser()).rejects.toThrow("redirect /login");
   });
+});
+
+it("does not treat an outage as being signed out", async () => {
+  session.error = new AuthRetryableFetchError("no answer", 0);
+  await expect(requireUser()).rejects.toMatchObject({ code: "UNAVAILABLE" });
+  await expect(requirePageUser()).rejects.toMatchObject({ code: "UNAVAILABLE" });
 });

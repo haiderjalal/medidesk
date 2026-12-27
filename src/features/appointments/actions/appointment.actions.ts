@@ -7,6 +7,7 @@ import { bookAppointmentSchema, changeStatusSchema, openSlotsSchema, queueStatus
 import { createBooking, type BookingResult } from "@/features/appointments/services/booking.service";
 import { runAction } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/guards";
+import { enforceUserLimit } from "@/lib/security/userLimits";
 import type { ActionResult } from "@/types/action";
 
 /** Appointments appear on the dashboard, calendar, lists, queue and patient pages. */
@@ -22,6 +23,7 @@ export async function listOpenSlotsAction(input: unknown): Promise<ActionResult<
 export async function bookAppointmentAction(input: unknown): Promise<ActionResult<BookingResult>> {
   return runAction("book_appointment", bookAppointmentSchema, input, async (data) => {
     await requirePermission(data.clinicId, "appointments.create");
+    await enforceUserLimit("book_appointment");
     const result = await createBooking(data);
     refreshSchedules();
     return result;

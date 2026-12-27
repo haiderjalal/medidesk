@@ -9,22 +9,26 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Disclosure } from "@/components/ui/disclosure";
-import { AppointmentRow } from "@/features/appointments/components/AppointmentRow";
+import { PatientAppointmentList } from "@/features/appointments/components/PatientAppointmentList";
 import { listPatientAppointments } from "@/features/appointments/repositories/appointment.repository";
 import { ConsentForm } from "@/features/patients/components/ConsentForm";
+import { ConsentList } from "@/features/patients/components/ConsentList";
 import { ContactForm } from "@/features/patients/components/ContactForm";
 import { IdentifierForm } from "@/features/patients/components/IdentifierForm";
 import { IdentifierValue } from "@/features/patients/components/IdentifierValue";
 import { PatientStatusActions } from "@/features/patients/components/PatientStatusActions";
 import { RemoveItemButton } from "@/features/patients/components/RemoveItemButton";
-import { CONSENT_LABELS, CONSENT_METHODS, IDENTIFIER_LABELS } from "@/features/patients/labels";
+import { IDENTIFIER_LABELS } from "@/features/patients/labels";
 import { getPatient, listConsents, listContacts, listIdentifiers } from "@/features/patients/repositories/patient.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic } from "@/lib/auth/guards";
-import { formatCalendarDate, formatDate, formatDateTime } from "@/lib/dates/format";
+import { formatCalendarDate, formatDate } from "@/lib/dates/format";
 import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "Patient" };
+
+/** Each full list has its own tab. */
+const LATEST = { page: 1, pageSize: 5 };
 
 export default async function PatientPage({ params }: { params: Promise<{ patientId: string }> }): Promise<ReactElement> {
   const clinic = await requirePageClinic();
@@ -35,12 +39,13 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
   const [contacts, identifiers, consents, names, appointments] = await Promise.all([
     listContacts(clinic.id, patient.id),
     listIdentifiers(clinic.id, patient.id),
-    listConsents(clinic.id, patient.id),
+    listConsents(clinic.id, patient.id, LATEST),
     getPeopleNames(clinic.id),
-    canSeeAppointments ? listPatientAppointments(clinic.id, patient.id) : [],
+    canSeeAppointments ? listPatientAppointments(clinic.id, patient.id, LATEST) : { items: [], total: 0 },
   ]);
   const canEdit = clinic.permissions.has("patients.update");
   const reference = { clinicId: clinic.id, patientId: patient.id };
+  const linkToRest = (total: number, tab: string) => (total > LATEST.pageSize ? <Link className="link mt-3 inline-block py-1" href={`/app/patients/${patient.id}/${tab}`}>See all {total}</Link> : null);
   const details: [label: string, value: string | null][] = [
     ["Phone", patient.phone_e164 && formatPhone(patient.phone_e164)],
     ["Birth date", patient.date_of_birth && `${formatCalendarDate(patient.date_of_birth)}${patient.dob_is_estimated ? " (estimate)" : ""}`],
@@ -68,11 +73,8 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
           accent="var(--color-electric)"
           action={clinic.permissions.has("appointments.create") && patient.status === "active" ? <Button asChild><Link href={`/app/appointments/new?patient=${patient.id}`}>Book</Link></Button> : null}
         >
-          {appointments.length === 0 ? <p className="text-muted">No appointments yet.</p> : (
-            <ul className="divide-y divide-line">
-              {appointments.map((appointment) => <li key={appointment.id}><AppointmentRow appointment={appointment} doctorName={names.get(appointment.doctor_id) ?? "Former doctor"} timezone={clinic.timezone} showDate /></li>)}
-            </ul>
-          )}
+          <PatientAppointmentList appointments={appointments.items} names={names} timezone={clinic.timezone} />
+          {linkToRest(appointments.total, "appointments")}
         </Card>
       ) : null}
 
@@ -117,16 +119,8 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
 
       <Card title="Consent" description="Entries cannot be edited. Record a new one if something changes." icon={FileSignature} accent="var(--color-lavender)">
         <div className="space-y-3">
-          {consents.length === 0 ? <p className="text-muted">Nothing recorded.</p> : (
-            <ul className="divide-y divide-line">
-              {consents.map((consent) => (
-                <li key={consent.id} className="py-3">
-                  <p className="flex flex-wrap items-center gap-2 font-medium">{CONSENT_LABELS[consent.type]}<StatusBadge tone={consent.given ? "success" : "warning"} label={consent.given ? "Given" : "Refused or withdrawn"} /></p>
-                  <p className="text-xs text-muted">{CONSENT_METHODS[consent.method]}, {consent.version}. {names.get(consent.recorded_by) ?? "Former member"}, {formatDateTime(consent.created_at, clinic.timezone)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
+          <ConsentList consents={consents.items} names={names} timezone={clinic.timezone} />
+          {linkToRest(consents.total, "consent")}
           {canEdit ? <Disclosure label="Record consent"><ConsentForm {...reference} /></Disclosure> : null}
         </div>
       </Card>

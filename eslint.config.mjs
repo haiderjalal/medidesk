@@ -16,7 +16,7 @@ const config = [
     },
   },
   { files: ["src/lib/security/rateLimit.ts"], rules: { "no-restricted-imports": "off" } },
-  { files: ["src/lib/logger.ts"], rules: { "no-console": "off" } },
+  { files: ["src/lib/logger.ts", "tests/load/**"], rules: { "no-console": "off" } },
 ];
 
 export default config;

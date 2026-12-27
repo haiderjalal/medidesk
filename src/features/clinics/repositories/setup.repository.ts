@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import type { LocationInput } from "@/features/clinics/schemas/setupSchemas";
 import { AppError, fromDatabaseError } from "@/lib/errors";
+import { cacheReferenceList } from "@/lib/sharedCache";
 import { createUserClient } from "@/lib/supabase/server";
 
 const locationRowSchema = z.object({
@@ -37,10 +38,12 @@ export async function saveLocation({ clinicId, locationId, ...input }: LocationI
 }
 
 export async function listSpecialties(): Promise<Specialty[]> {
-  const { data, error } = await (await createUserClient())
-    .from("medical_specialties").select("id, name").eq("active", true).order("name");
-  if (error) throw fromDatabaseError(error);
-  return z.array(specialtySchema).parse(data);
+  const supabase = await createUserClient();
+  return cacheReferenceList("medical-specialties", async () => {
+    const { data, error } = await supabase.from("medical_specialties").select("id, name").eq("active", true).order("name");
+    if (error) throw fromDatabaseError(error);
+    return z.array(specialtySchema).parse(data);
+  });
 }
 
 export async function listClinicSpecialtyIds(clinicId: string): Promise<string[]> {
