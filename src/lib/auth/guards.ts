@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { AppError, fromDatabaseError } from "@/lib/errors";
 import { PERMISSION_KEYS, type PermissionKey } from "@/lib/permissions/keys";
+import { startEarly } from "@/lib/startEarly";
 import { createUserClient } from "@/lib/supabase/server";
 
 export const ACTIVE_CLINIC_COOKIE = "medidesk_clinic";
@@ -22,6 +23,8 @@ export interface AuthenticatedUser {
 
 export interface ActiveClinic {
   id: string;
+  /** The signed-in member. */
+  userId: string;
   name: string;
   slug: string;
   timezone: string;
@@ -60,28 +63,42 @@ function owesSecondStep(user: AuthenticatedUser): boolean {
   return user.hasAuthenticator && !user.isSecondStepDone;
 }
 
-/** The clinic in the cookie, once the database confirms an active membership. */
-export const getActiveClinic = cache(async (): Promise<ActiveClinic | null> => {
-  const id = z.uuid().safeParse((await cookies()).get(ACTIVE_CLINIC_COOKIE)?.value);
-  if (!id.success || !(await getAuthenticatedUser())) return null;
+async function fetchClinicAccess(clinicId: string) {
   const supabase = await createUserClient();
-  const [access, clinic] = await Promise.all([
-    supabase.rpc("get_my_access", { p_clinic_id: id.data }),
-    supabase.from("clinics").select("id, name, slug, timezone").eq("id", id.data).maybeSingle(),
+  return Promise.all([
+    supabase.rpc("get_my_access", { p_clinic_id: clinicId }),
+    supabase.from("clinics").select("id, name, slug, timezone").eq("id", clinicId).maybeSingle(),
   ]);
+}
+
+/**
+ * The database checks the token and the session itself, so it is asked while Supabase Auth
+ * confirms the user. Its answer is ignored unless the user is confirmed.
+ */
+async function readActiveClinic(confirmedUser: Promise<AuthenticatedUser | null>): Promise<ActiveClinic | null> {
+  const id = z.uuid().safeParse((await cookies()).get(ACTIVE_CLINIC_COOKIE)?.value);
+  if (!id.success) return null;
+  const answers = startEarly(fetchClinicAccess(id.data));
+  const user = await confirmedUser;
+  if (!user) return null;
+  const [access, clinic] = await answers;
   if (access.error) throw fromDatabaseError(access.error);
   if (clinic.error) throw fromDatabaseError(clinic.error);
   const [row] = z.array(accessSchema).parse(access.data);
   if (!row || !clinic.data) return null;
   return {
     ...clinicSchema.parse(clinic.data),
+    userId: user.id,
     roleKey: row.role_key,
     roleName: row.role_name,
     isDoctor: row.is_doctor,
     isWritable: row.is_writable,
     permissions: new Set(row.permission_keys),
   };
-});
+}
+
+/** The clinic in the cookie, once the database confirms an active membership. */
+export const getActiveClinic = cache((): Promise<ActiveClinic | null> => readActiveClinic(getAuthenticatedUser()));
 
 /** Whether the account is an administrator. Acting as one also needs the second step. */
 export const isPlatformAdmin = cache(async (): Promise<boolean> => {
@@ -102,16 +119,24 @@ export async function requirePasswordUser(): Promise<AuthenticatedUser> {
   return user;
 }
 
-export async function requireUser(): Promise<AuthenticatedUser> {
-  const user = await requirePasswordUser();
+function assertFullySignedIn(user: AuthenticatedUser | null): asserts user is AuthenticatedUser {
+  if (!user) throw new AppError("UNAUTHENTICATED");
   if (owesSecondStep(user)) throw new AppError("SECOND_STEP_REQUIRED");
+}
+
+export async function requireUser(): Promise<AuthenticatedUser> {
+  const user = await getAuthenticatedUser();
+  assertFullySignedIn(user);
   return user;
 }
 
 /** `clinicId` is the clinic the form was rendered for. It must still be the active one. */
 export async function requireClinicMembership(clinicId: string): Promise<ActiveClinic> {
-  await requireUser();
-  const clinic = await getActiveClinic();
+  // React's cache does not work in actions, so the same answer is passed on instead of asking twice.
+  const user = startEarly(getAuthenticatedUser());
+  const access = startEarly(readActiveClinic(user));
+  assertFullySignedIn(await user);
+  const clinic = await access;
   if (!clinic) throw new AppError("FORBIDDEN");
   if (clinic.id !== clinicId) throw new AppError("CLINIC_CHANGED");
   return clinic;
@@ -147,6 +172,7 @@ export async function requirePagePlatformAdmin(): Promise<AuthenticatedUser> {
 }
 
 export async function requirePageClinic(): Promise<ActiveClinic> {
+  const clinic = startEarly(getActiveClinic());
   await requirePageUser();
-  return (await getActiveClinic()) ?? redirect("/select-clinic");
+  return (await clinic) ?? redirect("/select-clinic");
 }

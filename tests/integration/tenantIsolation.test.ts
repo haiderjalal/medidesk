@@ -63,6 +63,12 @@ beforeAll(async () => {
 });
 
 describe("every table", () => {
+  it("asks for access once per query, never once per row", async () => {
+    const rules = await t.admin<{ rule: string }>(
+      "select tablename || '.' || policyname as rule from pg_policies where schemaname = 'public' and cmd in ('SELECT', 'ALL') and qual ~ '(is_active_member|has_permission|manages_user|can_read_role)\\('");
+    expect(rules).toEqual([]);
+  });
+
   it("has row level security enabled", async () => {
     const rows = await t.admin("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r','p') and not relrowsecurity");
     expect(rows).toEqual([]);

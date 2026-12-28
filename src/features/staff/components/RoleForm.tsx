@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import type { ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
@@ -17,14 +16,12 @@ interface RoleFormProps {
 }
 
 export function RoleForm({ values, permissions }: RoleFormProps): ReactElement {
-  const router = useRouter();
   const { form, submit, isPending, formError } = useActionForm({
     schema: saveRoleSchema,
     defaultValues: values,
     action: saveRoleAction,
     onSuccess: () => {
       if (!values.roleId) form.reset();
-      router.refresh();
     },
   });
   const { errors, isSubmitSuccessful } = form.formState;

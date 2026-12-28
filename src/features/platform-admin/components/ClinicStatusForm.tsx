@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import type { ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
@@ -11,13 +10,11 @@ import { clinicStatusSchema } from "@/features/platform-admin/schemas/platformSc
 import { useActionForm } from "@/hooks/useActionForm";
 
 export function ClinicStatusForm({ clinicId, status }: { clinicId: string; status: "active" | "suspended" }): ReactElement {
-  const router = useRouter();
   const isActive = status === "active";
   const { form, submit, isPending, formError } = useActionForm({
     schema: clinicStatusSchema,
     defaultValues: { clinicId, status: isActive ? "suspended" : "active", reason: "" },
     action: setClinicStatusAction,
-    onSuccess: () => router.refresh(),
   });
   return (
     <form method="post" onSubmit={submit} noValidate className="space-y-4">

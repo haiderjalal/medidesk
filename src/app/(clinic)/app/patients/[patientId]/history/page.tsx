@@ -10,7 +10,7 @@ import { AllergyForm, HistoryForm, MedicationForm } from "@/features/patients/co
 import { MedicalList } from "@/features/patients/components/MedicalList";
 import { HISTORY_LABELS, SEVERITY_LABELS } from "@/features/patients/labels";
 import { openMedicalBackground } from "@/features/patients/repositories/medical.repository";
-import { getPatient } from "@/features/patients/repositories/patient.repository";
+import { getPatientWith } from "@/features/patients/repositories/patient.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic } from "@/lib/auth/guards";
 import { formatCalendarDate, formatDate } from "@/lib/dates/format";
@@ -20,12 +20,13 @@ export const metadata: Metadata = { title: "Medical history" };
 export default async function MedicalHistoryPage({ params }: { params: Promise<{ patientId: string }> }): Promise<ReactElement> {
   const clinic = await requirePageClinic();
   if (!clinic.permissions.has("patients.read") || !clinic.permissions.has("consultations.read")) return <NoAccess />;
-  const patient = await getPatient(clinic.id, (await params).patientId);
-  if (!patient) notFound();
-  const [background, names] = await Promise.all([openMedicalBackground(clinic.id, patient.id), getPeopleNames(clinic.id)]);
+  const { patientId } = await params;
+  const found = await getPatientWith(clinic.id, patientId, () => Promise.all([openMedicalBackground(clinic.id, patientId), getPeopleNames(clinic.id)]));
+  if (!found) notFound();
+  const { records: [background, names] } = found;
   const canEdit = clinic.permissions.has("consultations.create");
   const recorded = (entry: { recorded_by: string; created_at: string }) => `Recorded by ${names.get(entry.recorded_by) ?? "a former member"}, ${formatDate(entry.created_at, clinic.timezone)}`;
-  const reference = { clinicId: clinic.id, patientId: patient.id };
+  const reference = { clinicId: clinic.id, patientId: patientId };
   return (
     <div className="space-y-6">
       <Card title="Allergies" icon={TriangleAlert} accent="var(--color-danger)">

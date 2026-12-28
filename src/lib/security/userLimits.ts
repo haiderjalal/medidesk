@@ -1,6 +1,5 @@
 import "server-only";
 
-import { requireUser } from "@/lib/auth/guards";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 
 /** Far above busy reception work, but low enough to stop a script copying a clinic's records. */
@@ -12,7 +11,6 @@ const LIMITS = {
 } as const;
 
 /** Counts per person rather than per clinic, so one account cannot lock out its colleagues. */
-export async function enforceUserLimit(action: keyof typeof LIMITS): Promise<void> {
-  const user = await requireUser();
-  await enforceRateLimit({ action, subject: user.id, ...LIMITS[action] });
+export async function enforceUserLimit(action: keyof typeof LIMITS, userId: string): Promise<void> {
+  await enforceRateLimit({ action, subject: userId, ...LIMITS[action] });
 }

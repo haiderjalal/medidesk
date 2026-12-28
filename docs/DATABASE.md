@@ -284,6 +284,7 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 - `anon` has no table access. Public pages call `get_public_clinic(slug)`, `get_public_slots(...)` and `request_public_booking(...)`, which return only published fields.
 - `authenticated` gets only the operations a table needs. No tenant table grants `DELETE`, except draft child rows such as unsigned prescription items.
 - **Sealed tables:** `clinical_notes`, `clinical_note_versions`, `vitals`, `diagnoses`, `prescriptions` and `prescription_items` have RLS, no policies and no grants. Nobody can read or write them through the Data API, only through the functions above.
+- Policies ask **once per query** which clinics a person may read (`clinic_id in (select private.clinics_with_permission(...))` or `private.my_clinics()`), never `has_permission(clinic_id, ...)` in a SELECT policy, which runs once per row. A test enforces this.
 - UPDATE policies have both `USING` and `WITH CHECK`, so a row cannot be moved to another clinic. `clinic_id` is immutable by trigger.
 - Patient policies are separate from staff policies and require release where applicable.
 - Storage policies read the clinic ID from the object path and apply the same helper.

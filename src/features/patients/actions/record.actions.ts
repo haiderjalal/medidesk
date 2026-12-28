@@ -54,8 +54,8 @@ export async function setMedicalStatusAction(input: unknown): Promise<ActionResu
 
 export async function uploadDocumentAction(form: FormData): Promise<ActionResult> {
   return runAction("upload_document", documentSchema, Object.fromEntries(form), async (data) => {
-    await requirePermission(data.clinicId, "documents.create");
-    await enforceUserLimit("upload_document");
+    const { userId } = await requirePermission(data.clinicId, "documents.create");
+    await enforceUserLimit("upload_document", userId);
     await uploadDocument(data);
     refreshDocuments(data.patientId);
     return undefined;

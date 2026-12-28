@@ -26,11 +26,13 @@ export interface MedicalBackground {
   medications: z.infer<typeof medicationSchema>[];
 }
 
-/** Records the view first: if that fails, nothing is shown. */
+/** Records the view at the same time. If that fails, nothing is returned. */
 export async function openMedicalBackground(clinicId: string, patientId: string): Promise<MedicalBackground> {
   const supabase = await createUserClient();
-  const logged = await supabase.rpc("log_medical_history_view", { p_clinic_id: clinicId, p_patient_id: patientId });
-  if (logged.error) throw fromDatabaseError(logged.error);
+  const logView = async () => {
+    const { error } = await supabase.rpc("log_medical_history_view", { p_clinic_id: clinicId, p_patient_id: patientId });
+    if (error) throw fromDatabaseError(error);
+  };
   const read = async (table: string, columns: string) => {
     const { data, error } = await supabase
       .from(table).select(`id, status, recorded_by, created_at, ${columns}`)
@@ -42,6 +44,7 @@ export async function openMedicalBackground(clinicId: string, patientId: string)
     read(TABLES.history, "category, description, onset"),
     read(TABLES.allergy, "substance, reaction, severity"),
     read(TABLES.medication, "name, dosage, started_on, stopped_on"),
+    logView(),
   ]);
   return {
     history: z.array(historySchema).parse(history),

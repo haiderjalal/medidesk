@@ -2,6 +2,7 @@ import { CalendarOff, Clock, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
+import { z } from "zod";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { StateMessage } from "@/components/shared/StateMessage";
@@ -16,6 +17,7 @@ import { listClinicPeople } from "@/features/staff/repositories/people.repositor
 import { requirePageClinic, requirePageUser } from "@/lib/auth/guards";
 import { formatDay, formatTime, getLocalParts } from "@/lib/dates/calendar";
 import { firstValue, type SearchParams } from "@/lib/searchParams";
+import { startEarly } from "@/lib/startEarly";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Working hours" };
@@ -35,15 +37,19 @@ function describePeriod({ starts_at, ends_at }: AvailabilityException, timezone:
 
 export default async function AvailabilityPage({ searchParams }: { searchParams: SearchParams }): Promise<ReactElement> {
   const [user, clinic] = await Promise.all([requirePageUser(), requirePageClinic()]);
-  const [people, locations, params] = await Promise.all([listClinicPeople(clinic.id), listLocations(clinic.id), searchParams]);
+  const requested = firstValue((await searchParams).doctor);
+  const loadSchedule = (doctorId: string) => Promise.all([listDoctorHours(clinic.id, doctorId), listExceptions(clinic.id, doctorId)]);
+  // Usually the right doctor, so their schedule need not wait for the list of doctors.
+  const likelyDoctorId = z.uuid().safeParse(requested).data ?? user.id;
+  const likelySchedule = startEarly(loadSchedule(likelyDoctorId));
+  const [people, locations] = await Promise.all([listClinicPeople(clinic.id), listLocations(clinic.id)]);
   const doctors = people.filter((person) => person.is_active_doctor);
-  const requested = firstValue(params.doctor);
   const doctor = doctors.find(({ user_id }) => user_id === requested) ?? doctors.find(({ user_id }) => user_id === user.id) ?? doctors[0];
   const header = <PageHeader icon={Clock} title="Working hours" description="When each doctor sees patients. Bookings follow these hours." />;
   if (!doctor) {
     return <>{header}<StateMessage icon={Clock} title="No doctors yet">Add a doctor profile to someone under Staff, then set their hours here.</StateMessage></>;
   }
-  const [hours, exceptions] = await Promise.all([listDoctorHours(clinic.id, doctor.user_id), listExceptions(clinic.id, doctor.user_id)]);
+  const [hours, exceptions] = await (doctor.user_id === likelyDoctorId ? likelySchedule : loadSchedule(doctor.user_id));
   const canManageAll = clinic.permissions.has("availability.manage");
   const canEdit = canManageAll || (doctor.user_id === user.id && clinic.permissions.has("availability.manage_own"));
   return (

@@ -8,7 +8,7 @@ import { NoAccess } from "@/components/shared/StateMessage";
 import { Card } from "@/components/ui/card";
 import { PatientAppointmentList } from "@/features/appointments/components/PatientAppointmentList";
 import { listPatientAppointments } from "@/features/appointments/repositories/appointment.repository";
-import { getPatient } from "@/features/patients/repositories/patient.repository";
+import { getPatientWith } from "@/features/patients/repositories/patient.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic } from "@/lib/auth/guards";
 import { parsePage, type SearchParams } from "@/lib/searchParams";
@@ -25,16 +25,17 @@ interface PatientAppointmentsPageProps {
 export default async function PatientAppointmentsPage({ params, searchParams }: PatientAppointmentsPageProps): Promise<ReactElement> {
   const clinic = await requirePageClinic();
   if (!clinic.permissions.has("patients.read") || !clinic.permissions.has("appointments.read")) return <NoAccess />;
-  const patient = await getPatient(clinic.id, (await params).patientId);
-  if (!patient) notFound();
+  const { patientId } = await params;
   const page = parsePage((await searchParams).page);
-  const [{ items, total }, names] = await Promise.all([listPatientAppointments(clinic.id, patient.id, { page, pageSize: PAGE_SIZE }), getPeopleNames(clinic.id)]);
+  const found = await getPatientWith(clinic.id, patientId, () => Promise.all([listPatientAppointments(clinic.id, patientId, { page, pageSize: PAGE_SIZE }), getPeopleNames(clinic.id)]));
+  if (!found) notFound();
+  const { records: [{ items, total }, names] } = found;
   return (
     <div className="space-y-6">
       <Card title="Appointments" description="Latest first, including cancelled ones." icon={CalendarDays} accent="var(--color-electric)">
         <PatientAppointmentList appointments={items} names={names} timezone={clinic.timezone} />
       </Card>
-      <Pagination basePath={`/app/patients/${patient.id}/appointments`} page={page} pageSize={PAGE_SIZE} total={total} />
+      <Pagination basePath={`/app/patients/${patientId}/appointments`} page={page} pageSize={PAGE_SIZE} total={total} />
     </div>
   );
 }

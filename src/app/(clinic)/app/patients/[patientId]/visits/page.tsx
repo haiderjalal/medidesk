@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { StartConsultationButton } from "@/features/consultations/components/StartConsultationButton";
 import { VisitList } from "@/features/consultations/components/VisitList";
 import { listPatientVisits } from "@/features/consultations/repositories/consultation.repository";
-import { getPatient } from "@/features/patients/repositories/patient.repository";
+import { getPatientWith } from "@/features/patients/repositories/patient.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic } from "@/lib/auth/guards";
 import { parsePage, type SearchParams } from "@/lib/searchParams";
@@ -26,10 +26,11 @@ interface PatientVisitsPageProps {
 export default async function PatientVisitsPage({ params, searchParams }: PatientVisitsPageProps): Promise<ReactElement> {
   const clinic = await requirePageClinic();
   if (!clinic.permissions.has("patients.read") || !clinic.permissions.has("consultations.read")) return <NoAccess />;
-  const patient = await getPatient(clinic.id, (await params).patientId);
-  if (!patient) notFound();
+  const { patientId } = await params;
   const page = parsePage((await searchParams).page);
-  const [{ items, total }, names] = await Promise.all([listPatientVisits(clinic.id, patient.id, { page, pageSize: PAGE_SIZE }), getPeopleNames(clinic.id)]);
+  const found = await getPatientWith(clinic.id, patientId, () => Promise.all([listPatientVisits(clinic.id, patientId, { page, pageSize: PAGE_SIZE }), getPeopleNames(clinic.id)]));
+  if (!found) notFound();
+  const { patient, records: [{ items, total }, names] } = found;
   const canStart = clinic.isDoctor && clinic.permissions.has("consultations.create") && patient.status === "active";
   return (
     <div className="space-y-6">

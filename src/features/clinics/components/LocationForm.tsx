@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
@@ -11,7 +10,6 @@ import { locationSchema, type LocationInput } from "@/features/clinics/schemas/s
 import { useActionForm } from "@/hooks/useActionForm";
 
 export function LocationForm({ values }: { values: LocationInput }): ReactElement {
-  const router = useRouter();
   const [isSaved, setIsSaved] = useState(false);
   const { form, submit, isPending, formError } = useActionForm({
     schema: locationSchema,
@@ -20,7 +18,6 @@ export function LocationForm({ values }: { values: LocationInput }): ReactElemen
     onSuccess: () => {
       if (!values.locationId) form.reset();
       setIsSaved(true);
-      router.refresh();
     },
   });
   const { errors } = form.formState;

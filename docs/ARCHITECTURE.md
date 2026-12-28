@@ -279,6 +279,10 @@ A transactional outbox: business transactions insert a `notifications` row, and 
 - Only public clinic pages are cached, and they are revalidated when the clinic edits its profile.
 - `src/lib/sharedCache.ts` keeps two reference lists for an hour: medical specialties and permission names. They are the same for every signed-in user. Nothing that belongs to a clinic, patient or account may use it.
 - Each clinic area has a `loading.tsx` with the outline of its page. The waiting room shows steps before the server confirms them. Bookings, clinical records and money always wait.
+- **Pages run next to the database.** `vercel.json` runs them in Seoul (`icn1`), where the Supabase project is (`ap-northeast-2`). If the database moves, change both together: each trip between regions is paid several times per page.
+- **Count trips, not queries.** Queries that do not need each other's answer run together. `startEarly` begins work whose result may turn out not to be needed, and `getPatientWith` loads a patient's records while the patient is looked up. A normal page waits for two trips: access, then data.
+- **A server action that changes data must call `revalidatePath`.** Its answer then already holds the updated page. `useActionRunner` reloads only after a failure, so an action that forgets this leaves the old page on screen.
+- React's `cache` works while rendering, not in actions. Actions pass `clinic.userId` on instead of asking who is signed in again.
 - The waiting room polls at first. Realtime is considered once usage shows a need.
 
 ## 11. Security baseline
@@ -348,3 +352,4 @@ No FHIR server is planned for the MVP. The schema keeps the mapping possible thr
 | D15 | `@vercel/otel` with our own privacy filter | A monitoring vendor's SDK | Works with any OpenTelemetry service. Next.js's own fetch spans are off because they contain addresses |
 | D16 | Browser printing for prescriptions, including "Save as PDF" | A PDF library | The browser shapes Urdu correctly and nothing is stored or added. Fonts depend on the computer, and Urdu prints in a plain style rather than Nastaliq |
 | D17 | Notes and prescriptions readable only through logging functions | Tables with RLS and logging in the app | Reads cannot skip the log. New columns must be added to a function before a screen can show them |
+| D18 | `proxy.ts` checks the token's signature without a network call | Ask Supabase Auth twice per page | One trip less on every request. Pages and actions still ask Supabase Auth, and the database checks that the session exists, so an ended session is still refused |

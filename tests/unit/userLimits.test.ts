@@ -6,13 +6,13 @@ import { revealIdentifierAction, searchPatientsAction } from "@/features/patient
 import { uploadDocumentAction } from "@/features/patients/actions/record.actions";
 import { revealIdentifier, searchPatients } from "@/features/patients/repositories/patient.repository";
 import { uploadDocument } from "@/features/patients/services/document.service";
-import { requirePermission } from "@/lib/auth/guards";
+import { requirePermission, type ActiveClinic } from "@/lib/auth/guards";
 import { AppError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security/rateLimit";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), unstable_cache: vi.fn() }));
 vi.mock("@/lib/security/rateLimit", () => ({ enforceRateLimit: vi.fn() }));
-vi.mock("@/lib/auth/guards", () => ({ requirePermission: vi.fn(), requireUser: async () => ({ id: "user-1" }) }));
+vi.mock("@/lib/auth/guards", () => ({ requirePermission: vi.fn() }));
 vi.mock("@/features/patients/repositories/patient.repository", () => ({ searchPatients: vi.fn(), revealIdentifier: vi.fn() }));
 vi.mock("@/features/patients/services/document.service", () => ({ uploadDocument: vi.fn() }));
 vi.mock("@/features/appointments/services/booking.service", () => ({ createBooking: vi.fn() }));
@@ -34,6 +34,7 @@ const ACTIONS = [
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(requirePermission).mockResolvedValue({ userId: "user-1" } as ActiveClinic);
 });
 
 it.each(ACTIONS)("%s runs within the limit and stops above it", async (action, run, work) => {

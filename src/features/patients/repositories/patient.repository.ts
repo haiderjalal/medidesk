@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { ConsentInput, ContactInput, IdentifierInput, RegisterPatientInput, SearchPatientsInput, UpdatePatientInput } from "@/features/patients/schemas/patientSchemas";
 import { AppError, fromDatabaseError } from "@/lib/errors";
 import { readPage, toRange, type PageOf, type PageRequest } from "@/lib/paging";
+import { startEarly } from "@/lib/startEarly";
 import { createUserClient } from "@/lib/supabase/server";
 
 const status = z.enum(["active", "archived", "deceased"]);
@@ -91,6 +92,14 @@ export const getPatient = cache(async (clinicId: string, patientId: string): Pro
   if (error) throw fromDatabaseError(error);
   return data ? patientSchema.parse(data) : null;
 });
+
+/** Loads a patient's records while the patient is looked up. Null when there is no such patient. */
+export async function getPatientWith<T>(clinicId: string, patientId: string, loadRecords: () => Promise<T>): Promise<{ patient: Patient; records: T } | null> {
+  if (!z.uuid().safeParse(patientId).success) return null;
+  const records = startEarly(loadRecords());
+  const patient = await getPatient(clinicId, patientId);
+  return patient ? { patient, records: await records } : null;
+}
 
 export async function findDuplicates(input: RegisterPatientInput): Promise<DuplicateCandidate[]> {
   const { data, error } = await (await createUserClient()).rpc("find_duplicate_patients", {

@@ -32,9 +32,20 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ p
   const prescription = await openPrescription(clinic.id, (await params).prescriptionId);
   if (!prescription) notFound();
   const canReadNotes = clinic.permissions.has("consultations.read");
-  const patient = await getPatient(clinic.id, prescription.patient_id);
-  if (!patient) notFound();
   const isMine = prescription.doctor_id === user.id && clinic.isDoctor;
+  const canEdit = prescription.status === "draft" && isMine && clinic.permissions.has("prescriptions.create");
+  const [patient, editorData] = await Promise.all([
+    getPatient(clinic.id, prescription.patient_id),
+    canEdit
+      ? Promise.all([
+          canReadNotes ? openMedicalBackground(clinic.id, prescription.patient_id) : null,
+          listMedicineSuggestions(clinic.id),
+          listPrescriptionSets(clinic.id),
+          getDoctorProfile(clinic.id, user.id),
+        ])
+      : null,
+  ]);
+  if (!patient) notFound();
   const header = (
     <div className="print:hidden">
       <PageHeader
@@ -64,8 +75,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ p
     );
   }
 
-  const canEdit = isMine && clinic.permissions.has("prescriptions.create");
-  if (!canEdit) {
+  if (!editorData) {
     return (
       <>
         {header}
@@ -78,12 +88,7 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ p
       </>
     );
   }
-  const [background, medicines, sets, profile] = await Promise.all([
-    canReadNotes ? openMedicalBackground(clinic.id, patient.id) : null,
-    listMedicineSuggestions(clinic.id),
-    listPrescriptionSets(clinic.id),
-    getDoctorProfile(clinic.id, user.id),
-  ]);
+  const [background, medicines, sets, profile] = editorData;
   return (
     <>
       {header}
