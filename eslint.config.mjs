@@ -15,7 +15,7 @@ const config = [
       ],
     },
   },
-  { files: ["src/lib/security/rateLimit.ts"], rules: { "no-restricted-imports": "off" } },
+  { files: ["src/lib/security/rateLimit.ts", "src/features/onlineBooking/repositories/publicClinic.repository.ts", "src/features/notifications/repositories/outbox.repository.ts"], rules: { "no-restricted-imports": "off" } },
   { files: ["src/lib/logger.ts", "tests/load/**"], rules: { "no-console": "off" } },
 ];
 

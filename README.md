@@ -1,6 +1,6 @@
 # MediDesk
 
-Multi-tenant clinic management for private practices in Pakistan. Accounts, staff, patients, appointments, the waiting room, consultations, prescriptions and billing are built.
+Multi-tenant clinic management for private practices in Pakistan. Accounts, staff, patients, appointments, the waiting room, consultations, prescriptions, billing, online booking and the patient portal are built.
 
 - [Setup](docs/SETUP.md)
 - [Implementation plan and status](docs/IMPLEMENTATION_PLAN.md)

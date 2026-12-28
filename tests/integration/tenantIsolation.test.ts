@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -10,13 +10,14 @@ const TENANT_TABLES = [
   "patients", "patient_contacts", "patient_identifiers", "patient_consents", "patient_medical_history",
   "allergies", "patient_medications", "documents", "data_access_logs",
   "services", "doctor_services", "doctor_availability", "availability_exceptions",
-  "appointments", "appointment_status_history", "waiting_queue",
+  "appointments", "appointment_status_history", "waiting_queue", "booking_requests", "notifications", "intake_forms", "intake_form_versions",
   "consultations", "medications", "prescription_templates",
 ];
 /** Reached only through functions: medical ones record who looked, and money is never written directly. */
 const SEALED_TABLES = [
   "invoices", "invoice_items", "payments", "refunds", "payment_allocations", "financial_transactions",
   "clinical_notes", "clinical_note_versions", "vitals", "diagnoses", "prescriptions", "prescription_items",
+  "portal_invitations", "patient_portal_accounts", "portal_shares", "intake_responses",
 ];
 
 let t: TestDatabase;
@@ -49,12 +50,23 @@ beforeAll(async () => {
     const [service] = await t.as<{ id: string }>(owner, "select public.save_service($1, null, 'Visit', 20, 100000, true, $2) as id", [clinic, [owner]]);
     await t.as(owner, "select public.set_doctor_hours($1, $2, $3)", [clinic, owner, JSON.stringify([0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, start: "00:00", end: "24:00" })))]);
     await t.as(owner, "select public.add_availability_exception($1, $2, 'leave', '2020-01-01', '2020-01-02', null)", [clinic, owner]);
+    await t.as(owner, "select public.set_clinic_emails($1, true)", [clinic]);
+    await t.admin("update public.patients set email = 'sample@example.test' where id = $1", [patient]);
     await t.as(owner, "select public.book_appointment($1, $2, $3, $4, now() + interval '1 day', null, gen_random_uuid())", [clinic, patient, owner, service!.id]);
+    await t.as(owner, "select public.save_public_page($1, true, true, $2)", [clinic, [owner]]);
+    await t.service("select public.request_booking($1, $2, $3, now() + interval '3 days', 'Sample', '+923001234567', gen_random_uuid())", [clinic === clinicA ? "clinic-a" : "clinic-b", owner, service!.id]);
     await t.as(owner, "select public.add_walk_in($1, $2, $3, false)", [clinic, patient, owner]);
     await t.as(owner, "select public.log_medical_history_view($1, $2)", [clinic, patient]);
     const [visit] = await t.as<{ id: string }>(owner, "select public.start_consultation($1, $2, null) as id", [clinic, patient]);
     await t.as(owner, "select public.save_consultation_draft($1, $2, 1, $3)", [clinic, visit!.id, JSON.stringify({ note: { plan: "Rest" }, vitals: { pulse: 70 }, diagnoses: [{ description: "Sample", status: "confirmed" }] })]);
     await t.as(owner, "select public.sign_clinical_note($1, $2, 2)", [clinic, visit!.id]);
+    await t.as(owner, "select public.set_portal_share($1, 'consultation', $2, true)", [clinic, visit!.id]);
+    const portalToken = randomUUID();
+    await t.as(owner, "select public.create_portal_invitation($1, $2, 'self', $3)", [clinic, patient, createHash("sha256").update(portalToken).digest("hex")]);
+    const portalUser = await t.createUser(`portal-${clinic}@example.test`);
+    await t.as(portalUser, "select public.accept_portal_invitation($1, null, '+923001234567')", [portalToken]);
+    const [form] = await t.as<{ id: string }>(owner, "select public.save_intake_form($1, null, 'Sample', $2) as id", [clinic, JSON.stringify([{ id: "q1", label: "Sample", type: "short", required: false, options: [] }])]);
+    await t.as(owner, "select public.send_intake_form($1, $2, $3)", [clinic, patient, form!.id]);
     const [drug] = await t.as<{ id: string }>(owner, "select public.create_prescription($1, $2) as id", [clinic, visit!.id]);
     await t.as(owner, "select public.save_prescription_draft($1, $2, 1, '', $3)", [clinic, drug!.id, JSON.stringify([{ medicine: "Sample" }])]);
     await t.as(owner, "insert into public.medications (clinic_id, name) values ($1, 'Sample')", [clinic]);

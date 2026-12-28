@@ -145,7 +145,7 @@ Each is `security definer` with an empty `search_path`, takes the caller from `a
 | `platform_set_clinic_status`, `platform_extend_subscription` | Platform actions with a required reason and audit |
 | `create_clinic` | Clinic, owner membership, default location, counters, trial subscription |
 | `accept_invitation` | Validates token hash and email, creates membership |
-| `book_appointment`, `reschedule_appointment`, `change_appointment_status` | Availability, write, history, audit. The outbox joins in Phase 6 |
+| `book_appointment`, `reschedule_appointment`, `change_appointment_status` | Availability, write, history, audit. A trigger on the history fills the outbox |
 | `book_appointment_series` | Books each date on its own and returns the ones that failed, with the reason |
 | `add_walk_in`, `update_queue_entry` | Token under a lock on the doctor; keeps the queue and its appointment in step |
 | `set_doctor_hours`, `add_availability_exception`, `save_service` | Schedule and service changes. Closing hours counts the affected appointments and never cancels them |
@@ -159,7 +159,11 @@ Each is `security definer` with an empty `search_path`, takes the caller from `a
 | `save_invoice`, `discard_invoice`, `void_invoice` | Draft, then totals, number, ledger and audit on issue |
 | `record_payment` | Locks invoices, payment, allocations, ledger, audit |
 | `record_refund` | Limits to refundable amount, negative allocations, ledger, audit |
-| `claim_notifications` | Claims due rows with `SKIP LOCKED` (job runner only) |
+| `queue_appointment_reminders`, `claim_notifications`, `finish_notification` | Server only. Queue tomorrow's reminders; claim due rows with `SKIP LOCKED` and drop outdated ones; record the result or the next attempt |
+| `create_portal_invitation`, `accept_portal_invitation` | One-time link; checks the birth date or phone and locks after 5 wrong answers |
+| `set_portal_share`, `list_my_records`, `open_my_consultation`, `open_my_prescription`, `open_my_document` | Share a record; patients read only shared ones, and each opening is logged |
+| `request_booking`, `confirm_booking_request`, `decline_booking_request`, `book_my_appointment` | A visitor's request (server only) holds its time until staff decide; a portal booking is a pending appointment |
+| `save_intake_form`, `send_intake_form`, `submit_my_intake_form`, `open_intake_response`, `review_intake_response` | New version on each change; answers checked against the questions, then frozen; reading is logged |
 
 ### Working time
 
@@ -212,8 +216,10 @@ Access key: **R** = read permission required, **F** = written only through funct
 | `patient_medical_history` | Category, description, onset, status. Only the status can change after saving | `consultations.*` | 2 |
 | `allergies` | As drafted. Severity checked. Status active, resolved or entered_in_error | `consultations.*` | 2 |
 | `patient_medications` | Current and past medication, dose, start, stop | `consultations.*` | 2 |
-| `documents` | As drafted, plus category, size, `uploaded_at` (null until the file has arrived) and an archived flag. `portal_released_at` comes with the portal | `documents.*` | 2 |
-| `patient_portal_accounts` | User, clinic, patient, relationship (self or guardian), verified time, status | F | 6 |
+| `documents` | As drafted, plus category, size, `uploaded_at` (null until the file has arrived) and an archived flag. Sharing is in `portal_shares` | `documents.*` | 2 |
+| `patient_portal_accounts` | User, clinic, patient, relationship (self or guardian), status | F | 6 |
+| `portal_invitations` | **Hashed** token, expiry, wrong answers, accepted time | F | 6 |
+| `portal_shares` | Which notes, prescriptions and documents a patient may see | F | 6 |
 
 Duplicate detection returns candidates by exact phone or identifier and by trigram name similarity (`pg_trgm`). It warns and never merges.
 
@@ -266,13 +272,14 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 
 | Table | Purpose and key rules | Access | Phase |
 |---|---|---|---|
-| `notification_templates` | Event, channel, language, body. Null clinic = default | `clinic.settings.manage` | 6 |
-| `notification_preferences` | Per patient or user, by event and channel | own | 6 |
-| `notifications` | Outbox: recipient, event, payload without clinical data, `send_after`, attempts, status, unique `idempotency_key` | F | 6 |
-| `intake_forms`, `intake_form_responses` | Versioned definition and submitted answers. Staff review before anything enters the record | R | 6 |
+| `booking_requests` | A visitor's name, phone, doctor, service and time. Status: waiting, confirmed, declined | R `appointments.read`, F | 6 |
+| `clinics.send_emails`, `patients.wants_emails` | The two switches for emails. Message texts are fixed in the code | F | 6 |
+| `notifications` | Outbox: appointment, kind, the time it is about, attempts, next attempt, result. No address or message text | R `appointments.read`, F | 6 |
+| `intake_forms`, `intake_form_versions` | Form and its versions, with questions as JSON. Versions are append-only | R `patients.read`, F | 6 |
+| `intake_responses` | A form sent to a patient, and the answers. Status: sent, submitted, reviewed, withdrawn | functions only, F | 6 |
 | `webhook_events` | Provider, unique event ID, processed time | server only | when needed |
 | `audit_logs` | As drafted, plus `request_id`. Metadata lists changed field *names*, not clinical values | A; `audit.read` | 1 |
-| `data_access_logs` | Who opened a medical history, ID number, document, consultation or prescription | A; `audit.read` | 2, 4 |
+| `data_access_logs` | Who opened a medical history, ID number, document, consultation, prescription or intake answers, and whether through the portal | A; `audit.read` | 2, 4 |
 | `security_events` | Failed logins, denied access, rate limits | A; admin | 1 |
 | `rate_limits` | Key hash, window, count | server only | 1 |
 | `clinic_counters` | Clinic, kind, next value | F | 1 |
@@ -281,7 +288,7 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 ## 6. Row Level Security
 
 - RLS is enabled in the **same migration** that creates each table. A CI test fails if any `public` table lacks it.
-- `anon` has no table access. Public pages call `get_public_clinic(slug)`, `get_public_slots(...)` and `request_public_booking(...)`, which return only published fields.
+- `anon` has no table access. Public pages call `get_public_clinic(slug)`, `get_public_slots(...)` and `request_booking(...)` through the server, which return only published fields.
 - `authenticated` gets only the operations a table needs. No tenant table grants `DELETE`, except draft child rows such as unsigned prescription items.
 - **Sealed tables:** `clinical_notes`, `clinical_note_versions`, `vitals`, `diagnoses`, `prescriptions` and `prescription_items` have RLS, no policies and no grants. Nobody can read or write them through the Data API, only through the functions above.
 - Policies ask **once per query** which clinics a person may read (`clinic_id in (select private.clinics_with_permission(...))` or `private.my_clinics()`), never `has_permission(clinic_id, ...)` in a SELECT policy, which runs once per row. A test enforces this.

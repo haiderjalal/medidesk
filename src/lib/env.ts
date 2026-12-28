@@ -24,3 +24,14 @@ export function getEnv(): Env {
   cached = parsed.data;
   return cached;
 }
+
+/** Emails are optional. Without both values nothing is sent, and the settings page says so. */
+export function getEmailSettings(): { apiKey: string; from: string } | null {
+  const { RESEND_API_KEY: apiKey, EMAIL_FROM: from } = process.env;
+  return apiKey && z.email().safeParse(from).success ? { apiKey, from: from ?? "" } : null;
+}
+
+export function getCronSecret(): string | null {
+  const secret = process.env.CRON_SECRET;
+  return secret && secret.length >= 16 ? secret : null;
+}

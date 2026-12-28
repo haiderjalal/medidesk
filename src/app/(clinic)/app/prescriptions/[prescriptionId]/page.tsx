@@ -12,6 +12,8 @@ import { Card } from "@/components/ui/card";
 import { PatientContext } from "@/features/consultations/components/PatientContext";
 import { openMedicalBackground } from "@/features/patients/repositories/medical.repository";
 import { getPatient } from "@/features/patients/repositories/patient.repository";
+import { ShareButton } from "@/features/portal/components/ShareButton";
+import { listSharedRecords } from "@/features/portal/repositories/portalAccess.repository";
 import { AllergyWarnings } from "@/features/prescriptions/components/AllergyWarnings";
 import { PrescriptionActions } from "@/features/prescriptions/components/PrescriptionActions";
 import { PrescriptionEditor } from "@/features/prescriptions/components/PrescriptionEditor";
@@ -60,10 +62,15 @@ export default async function PrescriptionPage({ params }: { params: Promise<{ p
 
   if (prescription.status !== "draft") {
     const { replaces, replaced_by: replacedBy, issued } = prescription;
+    const isShared = (await listSharedRecords(clinic.id, patient.id, "prescription")).has(prescription.id);
     return (
       <>
         {header}
         <PrescriptionActions clinicId={clinic.id} prescriptionId={prescription.id} canVoid={prescription.status === "signed" && isMine && clinic.permissions.has("prescriptions.sign")} />
+        <div className="flex flex-wrap items-center gap-3 empty:hidden print:hidden">
+          <ShareButton clinicId={clinic.id} kind="prescription" recordId={prescription.id} name={prescription.number} isShared={isShared} canShare={clinic.isWritable && prescription.status === "signed"} />
+          {isShared ? <StatusBadge tone="success" label="Shared with patient" /> : null}
+        </div>
         <div className="space-y-3 empty:hidden print:hidden">
           {prescription.status === "voided" ? <Notice tone="danger">Voided {formatDateTime(prescription.voided_at, clinic.timezone)}: {prescription.void_reason}{replacedBy ? <> <Link className="link" href={`/app/prescriptions/${replacedBy.id}`}>Open its replacement</Link></> : null}</Notice> : null}
           {replaces ? <p className="text-muted">Replaces <Link className="link" href={`/app/prescriptions/${replaces.id}`}>{replaces.number}</Link>.</p> : null}

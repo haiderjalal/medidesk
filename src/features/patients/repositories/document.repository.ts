@@ -70,7 +70,12 @@ export async function createDocumentLink(clinicId: string, documentId: string): 
   const supabase = await createUserClient();
   const opened = await supabase.rpc("open_document", { p_clinic_id: clinicId, p_document_id: documentId });
   if (opened.error) throw fromDatabaseError(opened.error);
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(z.string().parse(opened.data), LINK_SECONDS);
+  return createSignedDocumentUrl(z.string().parse(opened.data));
+}
+
+/** Storage checks again that the signed-in person may read the file. */
+export async function createSignedDocumentUrl(path: string): Promise<string> {
+  const { data, error } = await (await createUserClient()).storage.from(BUCKET).createSignedUrl(path, LINK_SECONDS);
   if (error) throw new AppError("DOCUMENT_NOT_FOUND", { cause: error });
   return data.signedUrl;
 }

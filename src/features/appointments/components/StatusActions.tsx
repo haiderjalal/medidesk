@@ -38,7 +38,7 @@ export function StatusActions({ clinicId, appointmentId, next }: StatusActionsPr
           open
           onOpenChange={(open) => { if (!open) setAsking(null); }}
           title={asking === "cancelled" ? "Cancel this appointment?" : "Mark as a no-show?"}
-          description={asking === "cancelled" ? "The time becomes free for others. The patient is not told automatically." : "This records that the patient did not come. It cannot be undone."}
+          description={asking === "cancelled" ? "The time becomes free for others. Please tell the patient, unless an email to them is listed afterwards." : "This records that the patient did not come. It cannot be undone."}
           confirmLabel={asking === "cancelled" ? "Cancel appointment" : "Mark no-show"}
           dismissLabel="Go back"
           isPending={isPending}

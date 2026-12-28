@@ -1,13 +1,13 @@
 import type { ReactElement } from "react";
 
 import { GENDER_LABELS } from "@/features/patients/labels";
-import type { IssuedPrescription } from "@/features/prescriptions/repositories/prescription.repository";
+import type { PrintedPrescription } from "@/features/prescriptions/repositories/prescription.repository";
 import { formatAge, formatDate, getToday } from "@/lib/dates/format";
 
 const DIRECTIONS = [["dose", "Dose"], ["frequency", "How often"], ["duration", "For how long"], ["quantity", "Quantity"]] as const;
 
 /** The printed page. Everything on it was fixed when it was signed. */
-export function PrescriptionSheet({ prescription, timezone }: { prescription: IssuedPrescription; timezone: string }): ReactElement {
+export function PrescriptionSheet({ prescription, timezone }: { prescription: PrintedPrescription; timezone: string }): ReactElement {
   const { doctor, clinic, patient } = prescription.issued;
   const signedOn = getToday(timezone, new Date(prescription.signed_at));
   const patientFacts = [

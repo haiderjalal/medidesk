@@ -1,4 +1,4 @@
-import { CalendarDays, ChartNoAxesColumn, FileText, KeyRound, MapPin, MonitorSmartphone, ReceiptText, ScrollText, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
+import { CalendarDays, ChartNoAxesColumn, FileText, KeyRound, MapPin, MonitorSmartphone, ReceiptText, ScrollText, ShieldCheck, Stethoscope, UserPlus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactElement } from "react";
 
@@ -10,6 +10,7 @@ const READY = [
   { icon: CalendarDays, title: "Appointments and waiting room", text: "Book only times that are free, move or cancel visits, and give walk-ins a token." },
   { icon: UsersRound, title: "Patient records", text: "Register patients in seconds, find them by name or phone, and keep history and documents together." },
   { icon: FileText, title: "Visit notes and prescriptions", text: "Write notes that save as you type, sign them, and print the prescription. Signed records can only be corrected, never overwritten." },
+  { icon: MonitorSmartphone, title: "Online booking and patient portal", text: "Share a page where patients ask for an appointment. In the portal they see their visits and only the records you share." },
   { icon: ReceiptText, title: "Invoices, payments and receipts", text: "Charge for a visit, take full or part payment, print the receipt, and see who still owes you." },
   { icon: ChartNoAxesColumn, title: "Daily collection report", text: "See what came in each day, by payment method, by staff member and by doctor." },
   { icon: UserPlus, title: "Invite your team", text: "Send each person their own link. Suspend or remove access at any time." },
@@ -19,7 +20,7 @@ const READY = [
   { icon: ScrollText, title: "A record of changes", text: "Look back at who changed what in your clinic, and when." },
 ];
 const COMING_NEXT = [
-  { icon: MonitorSmartphone, title: "Online booking for patients" },
+  { icon: Stethoscope, title: "Note templates for each specialty" },
 ];
 const STEPS = [
   { title: "Create your account", text: "Use your email and confirm it from the link we send." },

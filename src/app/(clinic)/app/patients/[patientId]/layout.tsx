@@ -48,6 +48,7 @@ export default async function PatientLayout({ children, params }: PatientLayoutP
           ...(clinic.permissions.has("consultations.read") ? [{ href: `${base}/history`, label: "Medical history" }] : []),
           ...(clinic.permissions.has("documents.read") ? [{ href: `${base}/documents`, label: "Documents" }] : []),
           ...(clinic.permissions.has("invoices.read") ? [{ href: `${base}/billing`, label: "Billing" }] : []),
+          { href: `${base}/forms`, label: "Forms" },
           { href: `${base}/consent`, label: "Consent" },
         ]}
       />

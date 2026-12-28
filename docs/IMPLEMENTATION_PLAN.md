@@ -1,6 +1,6 @@
 # MediDesk: Implementation Plan
 
-Status: **Phases 1 to 4 built, not yet tested against real Supabase.** Architecture approved 2026-12-27.
+Status: **Phases 1 to 6 built, not yet tested against real Supabase.** Architecture approved 2026-12-27.
 Last updated: 2026-12-28
 Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md)
 
@@ -78,6 +78,22 @@ Tested in PGlite and with component tests. The screens were used in a browser ag
 
 Decided by the owner: Q12 to Q14, and anyone who can create invoices may also give discounts and cancel unpaid invoices, with a reason. Rules chosen while building, to be confirmed: a service is charged at its fee, so charging less is a discount; a payment cannot be more than is owed; the reason for a discount is not printed; cancelled invoices are left out of the report.
 
+## Phase 6 status
+
+Started at the owner's request before the MVP gate, **which is still open**: no security review, end-to-end tests or restore test has been done. Tested in PGlite and with component tests. The main screens were used in a browser against the real migrations in PGlite, with made-up data. **None of it has run against real Supabase or Resend.**
+
+| Item | State |
+|---|---|
+| Portal link, account, own appointments, records staff share | Built. Everything a patient opens is logged |
+| Public clinic page and booking requests by anyone | Built. Off until the clinic turns it on. Staff confirm each request |
+| Booking from the portal | Built. Pending until staff confirm |
+| Simultaneous requests for one time | Built with a lock per doctor. PGlite uses one connection, so this **still needs a test on real PostgreSQL** |
+| Emails when an appointment is confirmed, moved or cancelled, and the evening before | Built, tested with a stand-in for Resend. **Off until Resend is set up (SETUP.md section 4) and the clinic turns them on** |
+| Intake forms, answered in the portal | Built. Answers never enter the record by themselves |
+| WhatsApp and SMS, editable message texts, patient uploads, cancelling or moving online | Not built |
+
+Decided by the owner: Q15; patients see only what staff share; anyone may ask for an appointment with a name and phone; emails go through Resend. Rules chosen while building, to be confirmed: portal links last 7 days and lock after 5 wrong answers; online requests need 2 hours' notice and reach 30 days ahead; 2 waiting requests per phone, 3 per portal patient and 100 a day per clinic; fees are not shown publicly; a repeat booking sends one confirmation; reminders go out once a day at about 6 PM in Pakistan, and are skipped if the patient was emailed in the last 20 hours; only clinical staff read intake answers.
+
 ## 1. State at planning time (2026-12-26)
 
 | Item | Finding |
@@ -130,7 +146,7 @@ Each has a default that applies if you approve the plan without changing it.
 | Q12 | Is tax charged on invoices, and at what rate? | **Decided:** no tax for now. The field exists and is always zero |
 | Q13 | Who approves refunds? | **Decided:** owner only |
 | Q14 | Are JazzCash and Easypaisa recorded by hand or integrated? | **Decided:** recorded by hand |
-| Q15 | How do patients prove identity when linking to the portal? | Clinic sends a one-time invitation |
+| Q15 | How do patients prove identity when linking to the portal? | **Decided:** staff send a one-time link, and the patient then gives their birth date or phone |
 | Q16 | What are the plans, prices and limits? | None assumed; you must supply them |
 | Q17 | What are the workflows for labs and referrals? | Deferred until specified |
 

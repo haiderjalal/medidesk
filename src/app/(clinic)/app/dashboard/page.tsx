@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
 
+import { Notice } from "@/components/shared/Notice";
 import { StatCard } from "@/components/shared/StatCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Card } from "@/components/ui/card";
@@ -16,6 +17,7 @@ import { SetupChecklist, type SetupStep } from "@/features/clinics/components/Se
 import { SpecialtyChips } from "@/features/clinics/components/SpecialtyChips";
 import { getClinicProfile, getSubscription, listAuditEntries } from "@/features/clinics/repositories/clinic.repository";
 import { listClinicSpecialtyIds, listLocations, listSpecialties } from "@/features/clinics/repositories/setup.repository";
+import { listPendingAppointments, listWaitingRequests } from "@/features/onlineBooking/repositories/bookingRequest.repository";
 import { RoleBreakdown } from "@/features/staff/components/RoleBreakdown";
 import { listMembers, listOpenInvitations, listRoles } from "@/features/staff/repositories/staff.repository";
 import { listServices } from "@/features/services/repositories/service.repository";
@@ -36,7 +38,7 @@ export default async function DashboardPage(): Promise<ReactElement> {
   const canManageClinic = clinic.permissions.has("clinic.settings.manage");
   const canSeeAppointments = clinic.permissions.has("appointments.read");
   const today = getToday(clinic.timezone);
-  const [fullName, subscription, profile, locations, allSpecialties, specialtyIds, members, invitations, roles, activity, todaysAppointments, queue, peopleNames, services, money] = await Promise.all([
+  const [fullName, subscription, profile, locations, allSpecialties, specialtyIds, members, invitations, roles, activity, todaysAppointments, queue, peopleNames, services, money, onlineRequests] = await Promise.all([
     getFullName(user.id),
     getSubscription(clinic.id),
     getClinicProfile(clinic.id),
@@ -52,6 +54,7 @@ export default async function DashboardPage(): Promise<ReactElement> {
     getPeopleNames(clinic.id),
     listServices(clinic.id),
     clinic.permissions.has("reports.read") ? getCollectionReport(clinic.id, today, today) : null,
+    canSeeAppointments ? Promise.all([listWaitingRequests(clinic.id), listPendingAppointments(clinic.id)]).then(([requests, pending]) => requests.length + pending.length) : 0,
   ]);
   const specialties = allSpecialties.filter(({ id }) => specialtyIds.includes(id)).map(({ name }) => name);
   const openLocations = locations.filter(({ active }) => active).length;
@@ -71,6 +74,7 @@ export default async function DashboardPage(): Promise<ReactElement> {
   return (
     <>
       <DashboardWelcome fullName={fullName} isDoctor={clinic.isDoctor} timezone={clinic.timezone} canInvite={canManageStaff && clinic.isWritable} canManageClinic={canManageClinic} />
+      {onlineRequests > 0 ? <Notice tone="warning"><Link className="link" href="/app/booking-requests">{onlineRequests === 1 ? "1 online request is" : `${onlineRequests} online requests are`} waiting for your answer</Link></Notice> : null}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {canSeeAppointments ? (
           <>

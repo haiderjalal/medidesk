@@ -10,6 +10,7 @@ const CLINIC_NAV: ClinicNavItem[] = [
   { href: "/app/dashboard", label: "Dashboard", icon: "dashboard", group: "Overview" },
   { href: "/app/calendar", label: "Calendar", icon: "calendar", group: "Care", permission: "appointments.read" },
   { href: "/app/appointments", label: "Appointments", icon: "appointments", group: "Care", permission: "appointments.read" },
+  { href: "/app/booking-requests", label: "Online requests", icon: "requests", group: "Care", permission: "appointments.read" },
   { href: "/app/waiting-room", label: "Waiting room", icon: "queue", group: "Care", permission: "appointments.read" },
   { href: "/app/patients", label: "Patients", icon: "patients", group: "Care", permission: "patients.read" },
   { href: "/app/consultations", label: "Consultations", icon: "consultations", group: "Care", permission: "consultations.read" },
@@ -19,14 +20,28 @@ const CLINIC_NAV: ClinicNavItem[] = [
   { href: "/app/staff", label: "Staff", icon: "staff", group: "Team", permission: "staff.manage" },
   { href: "/app/settings", label: "Clinic details", icon: "clinic", group: "Clinic" },
   { href: "/app/settings/locations", label: "Locations", icon: "locations", group: "Clinic" },
+  { href: "/app/settings/public-page", label: "Public page", icon: "publicPage", group: "Clinic", permission: "clinic.settings.manage" },
+  { href: "/app/settings/notifications", label: "Patient emails", icon: "emails", group: "Clinic", permission: "clinic.settings.manage" },
   { href: "/app/services", label: "Services", icon: "services", group: "Clinic" },
   { href: "/app/availability", label: "Working hours", icon: "hours", group: "Clinic" },
   { href: "/app/medicines", label: "Medicines", icon: "medicines", group: "Clinic", permission: "prescriptions.read" },
+  { href: "/app/intake-forms", label: "Intake forms", icon: "forms", group: "Clinic", permission: "templates.manage" },
   { href: "/app/specialties", label: "Specialties", icon: "specialties", group: "Clinic" },
   { href: "/app/settings/roles", label: "Roles", icon: "roles", group: "Team", permission: "staff.manage" },
   { href: "/app/settings/audit-log", label: "Audit log", icon: "audit", group: "Security", permission: "audit.read" },
   { href: "/app/settings/access-log", label: "Record access", icon: "access", group: "Security", permission: "audit.read" },
 ];
+
+export function getPortalNav(accountId: string, hasOthers: boolean): NavItem[] {
+  const base = `/portal/${accountId}`;
+  return [
+    { href: base, label: "Overview", icon: "dashboard", group: "My health" },
+    { href: `${base}/appointments`, label: "Appointments", icon: "appointments", group: "My health" },
+    { href: `${base}/records`, label: "Records", icon: "consultations", group: "My health" },
+    { href: `${base}/forms`, label: "Forms", icon: "forms", group: "My health" },
+    ...(hasOthers ? [{ href: "/portal", label: "Other patients", icon: "patients", group: "Switch" } as const] : []),
+  ];
+}
 
 export const PLATFORM_NAV: NavItem[] = [{ href: "/platform/clinics", label: "Clinics", icon: "clinics", group: "Platform" }];
 

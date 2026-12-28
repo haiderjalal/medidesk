@@ -4,25 +4,28 @@ import { useEffect, useId, useState, type ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
 import { TextField } from "@/components/ui/field";
-import { listOpenSlotsAction } from "@/features/appointments/actions/appointment.actions";
 import { formatDay, formatTime, getLocalParts, isCalendarDay } from "@/lib/dates/calendar";
 import { groupBy } from "@/lib/groupBy";
+import type { ActionResult } from "@/types/action";
 
 interface SlotPickerProps {
-  clinicId: string;
+  /** Must keep its identity between renders, or the times load again each time. */
+  loadSlots: (request: { doctorId: string; serviceId: string; from: string }) => Promise<ActionResult<string[]>>;
   doctorId: string;
   serviceId: string;
   timezone: string;
   today: string;
   initialDay?: string;
-  ignoreAppointmentId?: string;
   /** Change this to load the times again, for example after one was taken. */
   version: number;
   value: string | null;
   onChange: (startsAt: string | null) => void;
+  emptyText?: string;
 }
 
-export function SlotPicker({ clinicId, doctorId, serviceId, timezone, today, initialDay, ignoreAppointmentId, version, value, onChange }: SlotPickerProps): ReactElement {
+const STAFF_EMPTY_TEXT = "No free times in these 7 days. Choose a later date, or check the doctor's working hours.";
+
+export function SlotPicker({ loadSlots, doctorId, serviceId, timezone, today, initialDay, version, value, onChange, emptyText = STAFF_EMPTY_TEXT }: SlotPickerProps): ReactElement {
   const name = useId();
   const [from, setFrom] = useState(initialDay && initialDay >= today ? initialDay : today);
   const [answer, setAnswer] = useState<{ request: string; slots: string[]; error: string | null } | null>(null);
@@ -32,7 +35,7 @@ export function SlotPicker({ clinicId, doctorId, serviceId, timezone, today, ini
   useEffect(() => {
     if (!isValidDay) return;
     let isCurrent = true;
-    void listOpenSlotsAction({ clinicId, doctorId, serviceId, from, ignoreAppointmentId: ignoreAppointmentId ?? null })
+    void loadSlots({ doctorId, serviceId, from })
       .catch(() => null)
       .then((result) => {
         if (!isCurrent) return;
@@ -41,7 +44,7 @@ export function SlotPicker({ clinicId, doctorId, serviceId, timezone, today, ini
           : { request, slots: [], error: result?.message ?? "Could not reach the server. Check your connection and try again." });
       });
     return () => { isCurrent = false; };
-  }, [clinicId, doctorId, serviceId, from, ignoreAppointmentId, isValidDay, request]);
+  }, [loadSlots, doctorId, serviceId, from, isValidDay, request]);
 
   const current = answer?.request === request ? answer : null;
   const days = groupBy(current?.slots ?? [], (slot) => getLocalParts(slot, timezone).day);
@@ -50,7 +53,7 @@ export function SlotPicker({ clinicId, doctorId, serviceId, timezone, today, ini
       <TextField label="Show times from" type="date" min={today} className="sm:max-w-56" value={from} onChange={(event) => { setFrom(event.target.value); onChange(null); }} />
       {current?.error ? <Notice tone="danger">{current.error}</Notice> : null}
       {!current && isValidDay ? <p role="status" className="text-muted">Loading free times…</p> : null}
-      {current && !current.error && days.size === 0 ? <p className="rounded-xl bg-background px-4 py-6 text-center text-muted">No free times in these 7 days. Choose a later date, or check the doctor&apos;s working hours.</p> : null}
+      {current && !current.error && days.size === 0 ? <p className="rounded-xl bg-background px-4 py-6 text-center text-muted">{emptyText}</p> : null}
       {[...days].map(([day, slots]) => (
         <fieldset key={day}>
           <legend className="mb-2 font-semibold">{formatDay(day, { weekday: "long", day: "numeric", month: "long" })}</legend>

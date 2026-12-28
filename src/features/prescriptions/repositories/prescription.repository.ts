@@ -9,13 +9,13 @@ import { createUserClient } from "@/lib/supabase/server";
 const warningSchema = z.object({ medicine: z.string(), substance: z.string(), severity: z.enum(["mild", "moderate", "severe", "unknown"]), reaction: z.string() });
 export type AllergyWarning = z.infer<typeof warningSchema>;
 
-const issuedSchema = z.object({
+/** What is printed besides the medicines. */
+export const issuedSheetSchema = z.object({
   doctor: z.object({ name: z.string(), qualifications: z.string(), registration_number: z.string(), specialty: z.string() }),
   clinic: z.object({ name: z.string(), phone: z.string(), address: z.string() }),
   patient: z.object({ name: z.string(), number: z.string(), gender: z.enum(["male", "female", "other", "unknown"]), date_of_birth: z.string().nullable(), dob_is_estimated: z.boolean() }),
-  warnings: z.array(warningSchema),
-  allergy_reason: z.string(),
 });
+const issuedSchema = issuedSheetSchema.extend({ warnings: z.array(warningSchema), allergy_reason: z.string() });
 const linkSchema = z.object({ id: z.uuid(), number: z.string().nullable() }).nullable();
 
 const base = {
@@ -38,6 +38,7 @@ const prescriptionSchema = z.discriminatedUnion("status", [
 ]);
 export type Prescription = z.infer<typeof prescriptionSchema>;
 export type IssuedPrescription = Exclude<Prescription, { status: "draft" }>;
+export type PrintedPrescription = Pick<IssuedPrescription, "status" | "number" | "advice" | "items" | "signed_at"> & { issued: z.infer<typeof issuedSheetSchema> };
 
 const savedSchema = z.object({ revision: z.number(), warnings: z.array(warningSchema) });
 export type SavedPrescription = z.infer<typeof savedSchema>;

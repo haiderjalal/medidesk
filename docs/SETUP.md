@@ -23,6 +23,10 @@ Apply the files in `supabase/migrations` in name order, using **one** of these m
 13. `20261228001300_prescriptions.sql`
 14. `20261228001400_faster_access_rules.sql` (speed only: the app also works without it)
 15. `20261228001500_billing.sql`
+16. `20261228001600_patient_portal.sql`
+17. `20261228001700_online_booking.sql`
+18. `20261228001800_appointment_emails.sql`
+19. `20261228001900_intake_forms.sql`
 
 Apply migrations **before** deploying the code that uses them. Migration 8 also creates the private storage bucket `patient-documents` and its access rules. Check under Storage that the bucket exists and is not public.
 
@@ -60,7 +64,27 @@ Copy `.env.example` to `.env.local` and fill it in. All values are server-side. 
 
 Then run `npm run dev`.
 
-## 4. First platform administrator
+## 4. Patient emails (optional)
+
+Without this, everything else works and the settings page says that emails are not set up.
+
+1. Create an account at resend.com and add your domain. Resend shows DNS records to add where the domain is managed. Wait until it says "Verified".
+2. Create an API key that may only send.
+3. In Vercel, under Settings, Environment Variables, add these for Production, then redeploy:
+
+   | Name | Value |
+   |---|---|
+   | `RESEND_API_KEY` | The key from step 2 |
+   | `EMAIL_FROM` | An address on the verified domain, such as `appointments@your-domain` |
+   | `CRON_SECRET` | A long random text of at least 16 characters. Vercel sends it with the daily job; without it, reminders do not run |
+
+4. Turn emails on for the clinic under Patient emails, then confirm an appointment for a test patient with your own address.
+
+The daily job in `vercel.json` runs at 13:00 UTC, 6 PM in Pakistan. Resend limits how many emails each plan sends per day; the rest wait for a later attempt.
+
+Resend receives the patient's email address, the clinic's name and the appointment time. Include this in your privacy notice.
+
+## 5. First platform administrator
 
 There is no screen for this, on purpose. After registering normally, run once in the SQL editor:
 
@@ -73,7 +97,7 @@ They must then set up two-step sign-in before the platform pages open.
 
 If someone loses their only authenticator, confirm who they are first, then remove the factor from their user record in the Supabase dashboard. They sign in with their password and set up a new one.
 
-## 5. Tests
+## 6. Tests
 
 `npm test` applies the migrations to an in-process PostgreSQL (PGlite) with a small stand-in for Supabase's roles, default grants and `auth.uid()`. It runs without Docker or a network.
 

@@ -109,6 +109,6 @@ it("prints what was signed, and marks a void one", () => {
   expect(screen.getByText(ITEM.instructions).getAttribute("dir")).toBe("auto");
   expect(screen.getAllByRole("definition").map(({ textContent }) => textContent)).toEqual(["1 tablet", "Twice a day"]);
   expect(screen.queryByText(/Tolerated before|VOID/)).toBeNull();
-  rerender(<PrescriptionSheet prescription={{ ...signed, status: "voided", voided_at: signed.signed_at, void_reason: "Wrong strength" }} timezone="Asia/Karachi" />);
+  rerender(<PrescriptionSheet prescription={{ ...signed, status: "voided" }} timezone="Asia/Karachi" />);
   expect(screen.getByText("VOID. Do not dispense.")).toBeTruthy();
 });

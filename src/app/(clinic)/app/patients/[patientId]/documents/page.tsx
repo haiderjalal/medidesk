@@ -13,6 +13,8 @@ import { DocumentUploadForm } from "@/features/patients/components/DocumentUploa
 import { DOCUMENT_LABELS } from "@/features/patients/labels";
 import { listDocuments } from "@/features/patients/repositories/document.repository";
 import { getPatientWith } from "@/features/patients/repositories/patient.repository";
+import { ShareButton } from "@/features/portal/components/ShareButton";
+import { listSharedRecords } from "@/features/portal/repositories/portalAccess.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/dates/format";
@@ -36,9 +38,9 @@ export default async function DocumentsPage({ params, searchParams }: DocumentsP
   const query = await searchParams;
   const archived = query.show === "archived";
   const page = parsePage(query.page);
-  const found = await getPatientWith(clinic.id, patientId, () => Promise.all([listDocuments(clinic.id, patientId, { page, pageSize: PAGE_SIZE, archived }), getPeopleNames(clinic.id)]));
+  const found = await getPatientWith(clinic.id, patientId, () => Promise.all([listDocuments(clinic.id, patientId, { page, pageSize: PAGE_SIZE, archived }), getPeopleNames(clinic.id), listSharedRecords(clinic.id, patientId, "document")]));
   if (!found) notFound();
-  const { records: [documents, names] } = found;
+  const { records: [documents, names, shared] } = found;
   const basePath = `/app/patients/${patientId}/documents`;
   const canEdit = clinic.permissions.has("documents.create");
   const list = (
@@ -50,10 +52,14 @@ export default async function DocumentsPage({ params, searchParams }: DocumentsP
               {/* Not a Link: prefetching would open, and log, every document in the list. */}
               <a className="link break-words" href={`/app/patients/${patientId}/documents/${document.id}`} target="_blank" rel="noreferrer">{document.title}<span className="sr-only"> (opens in a new tab)</span></a>
               <StatusBadge tone="neutral" label={DOCUMENT_LABELS[document.category]} />
+              {shared.has(document.id) && !document.archived ? <StatusBadge tone="success" label="Shared with patient" /> : null}
             </p>
             <p className="text-xs break-all text-muted">{document.file_name}, {formatSize(document.size_bytes)}. {names.get(document.uploaded_by) ?? "Former member"}, {formatDate(document.created_at, clinic.timezone)}</p>
           </div>
-          {canEdit ? <ArchiveDocumentButton title={document.title} document={{ clinicId: clinic.id, patientId: patientId, documentId: document.id, archived: document.archived }} /> : null}
+          <div className="flex flex-wrap gap-2">
+            {document.archived ? null : <ShareButton clinicId={clinic.id} kind="document" recordId={document.id} name={document.title} isShared={shared.has(document.id)} canShare={clinic.isWritable} />}
+            {canEdit ? <ArchiveDocumentButton title={document.title} document={{ clinicId: clinic.id, patientId: patientId, documentId: document.id, archived: document.archived }} /> : null}
+          </div>
         </li>
       ))}
     </ul>
