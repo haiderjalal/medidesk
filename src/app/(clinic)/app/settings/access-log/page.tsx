@@ -16,7 +16,7 @@ import { parsePage, type SearchParams } from "@/lib/searchParams";
 export const metadata: Metadata = { title: "Record access" };
 
 const PAGE_SIZE = 50;
-const LABELS = { medical_history: "opened the medical history of", identifier: "viewed a full ID number of", document: "opened a document of" } as const;
+const LABELS = { medical_history: "opened the medical history of", identifier: "viewed a full ID number of", document: "opened a document of", consultation: "opened a consultation of", prescription: "opened a prescription of" } as const;
 
 export default async function AccessLogPage({ searchParams }: { searchParams: SearchParams }): Promise<ReactElement> {
   const clinic = await requirePageClinic();

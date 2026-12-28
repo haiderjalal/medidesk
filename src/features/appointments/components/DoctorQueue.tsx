@@ -13,6 +13,7 @@ import { updateQueueEntryAction } from "@/features/appointments/actions/appointm
 import { QueueActions } from "@/features/appointments/components/QueueActions";
 import { compareQueuePlaces, isStillHere } from "@/features/appointments/queueOrder";
 import { QUEUE_BADGES, type QueueStatus } from "@/features/appointments/status";
+import { StartConsultationButton } from "@/features/consultations/components/StartConsultationButton";
 
 export interface QueueItem {
   id: string;
@@ -22,7 +23,9 @@ export interface QueueItem {
   name: string;
   detail: string;
   href: string | null;
-  hasAppointment: boolean;
+  /** Null when the reader may not see patients. */
+  patientId: string | null;
+  appointmentId: string | null;
   /** Shown before the server has confirmed it. */
   isSaving?: boolean;
 }
@@ -32,10 +35,12 @@ interface DoctorQueueProps {
   doctorName: string;
   items: QueueItem[];
   canManage: boolean;
+  /** Only in the doctor's own queue. */
+  canConsult?: boolean;
 }
 
 /** Shows a step at once and puts the patient back if the server refuses it. */
-export function DoctorQueue({ clinicId, doctorName, items, canManage }: DoctorQueueProps): ReactElement {
+export function DoctorQueue({ clinicId, doctorName, items, canManage, canConsult }: DoctorQueueProps): ReactElement {
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +78,8 @@ export function DoctorQueue({ clinicId, doctorName, items, canManage }: DoctorQu
                 <p className="text-xs text-muted">{item.detail}</p>
                 <p className="mt-1 flex flex-wrap gap-1.5"><StatusBadge {...QUEUE_BADGES[item.status]} />{item.isUrgent ? <StatusBadge tone="danger" label="Urgent" /> : null}</p>
               </div>
-              {canManage ? <QueueActions status={item.status} name={item.name} hasAppointment={item.hasAppointment} isSaving={item.isSaving ?? false} onChange={(status) => change(item, status)} /> : null}
+              {canConsult && item.patientId ? <StartConsultationButton clinicId={clinicId} patientId={item.patientId} appointmentId={item.appointmentId ?? undefined} patientName={item.name} /> : null}
+              {canManage ? <QueueActions status={item.status} name={item.name} hasAppointment={item.appointmentId !== null} isSaving={item.isSaving ?? false} onChange={(status) => change(item, status)} /> : null}
             </li>
           ))}
         </ol>

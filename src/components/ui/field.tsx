@@ -43,6 +43,15 @@ export function TextField({ label, hint, error, className, adornment, ...props }
   );
 }
 
+export function TextAreaField({ label, hint, error, className, ...props }: FieldProps & ComponentProps<"textarea">): ReactElement {
+  const { id, control } = useField({ label, hint, error });
+  return (
+    <FieldFrame id={id} label={label} hint={hint} error={error}>
+      <textarea dir="auto" className={cn(CONTROL, "field-sizing-content min-h-24 py-2.5 leading-relaxed", className)} {...props} {...control} />
+    </FieldFrame>
+  );
+}
+
 export function SelectField({ label, hint, error, className, ...props }: FieldProps & ComponentProps<"select">): ReactElement {
   const { id, control } = useField({ label, hint, error });
   return (

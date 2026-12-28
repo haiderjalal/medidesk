@@ -11,14 +11,14 @@ import { DoctorQueue, type QueueItem } from "@/features/appointments/components/
 import { WalkInForm } from "@/features/appointments/components/WalkInForm";
 import { listQueue, type QueueEntry } from "@/features/appointments/repositories/appointment.repository";
 import { listClinicPeople } from "@/features/staff/repositories/people.repository";
-import { requirePageClinic } from "@/lib/auth/guards";
+import { requirePageClinic, requirePageUser } from "@/lib/auth/guards";
 import { formatTime } from "@/lib/dates/calendar";
 import { getToday } from "@/lib/dates/format";
 
 export const metadata: Metadata = { title: "Waiting room" };
 
 export default async function WaitingRoomPage(): Promise<ReactElement> {
-  const clinic = await requirePageClinic();
+  const [user, clinic] = await Promise.all([requirePageUser(), requirePageClinic()]);
   if (!clinic.permissions.has("appointments.read")) return <NoAccess />;
   const [queue, people] = await Promise.all([listQueue(clinic.id, getToday(clinic.timezone)), listClinicPeople(clinic.id)]);
   const canManage = clinic.permissions.has("queue.manage");
@@ -31,7 +31,8 @@ export default async function WaitingRoomPage(): Promise<ReactElement> {
     name: entry.patients?.full_name ?? "Patient",
     detail: `${entry.appointments ? `Appointment ${formatTime(entry.appointments.starts_at, clinic.timezone)}` : "Walk-in"}, here since ${formatTime(entry.created_at, clinic.timezone)}`,
     href: entry.patients ? (entry.appointment_id ? `/app/appointments/${entry.appointment_id}` : `/app/patients/${entry.patients.id}`) : null,
-    hasAppointment: entry.appointment_id !== null,
+    patientId: entry.patients?.id ?? null,
+    appointmentId: entry.appointment_id,
   });
   return (
     <>
@@ -45,7 +46,7 @@ export default async function WaitingRoomPage(): Promise<ReactElement> {
       {doctors.length === 0 ? <p className="rounded-2xl border border-line bg-surface px-4 py-10 text-center text-muted">No doctors have a profile yet.</p> : null}
       <div className="grid items-start gap-6 *:min-w-0 xl:grid-cols-2">
         {doctors.map(({ user_id, full_name }) => (
-          <DoctorQueue key={user_id} clinicId={clinic.id} doctorName={full_name} canManage={canManage} items={queue.filter((entry) => entry.doctor_id === user_id).map(toItem)} />
+          <DoctorQueue key={user_id} clinicId={clinic.id} doctorName={full_name} canManage={canManage} canConsult={clinic.isDoctor && user_id === user.id && clinic.permissions.has("consultations.create")} items={queue.filter((entry) => entry.doctor_id === user_id).map(toItem)} />
         ))}
       </div>
     </>

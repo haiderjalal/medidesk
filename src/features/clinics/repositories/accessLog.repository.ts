@@ -9,7 +9,7 @@ const entrySchema = z.object({
   id: z.uuid(),
   actor_id: z.uuid(),
   patient_id: z.uuid(),
-  resource_type: z.enum(["medical_history", "identifier", "document"]),
+  resource_type: z.enum(["medical_history", "identifier", "document", "consultation", "prescription"]),
   created_at: z.string(),
   // Null when the reader may see the log but not patients.
   patients: z.object({ full_name: z.string() }).nullable(),

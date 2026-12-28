@@ -19,6 +19,8 @@ Apply the files in `supabase/migrations` in name order, using **one** of these m
 9. `20261227000900_services_and_hours.sql`
 10. `20261227001000_appointments.sql`
 11. `20261228001100_faster_patient_search.sql` (speed only: the app also works without it)
+12. `20261228001200_consultations.sql`
+13. `20261228001300_prescriptions.sql`
 
 Apply migrations **before** deploying the code that uses them. Migration 8 also creates the private storage bucket `patient-documents` and its access rules. Check under Storage that the bucket exists and is not public.
 

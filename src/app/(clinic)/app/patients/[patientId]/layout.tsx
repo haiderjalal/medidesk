@@ -44,6 +44,7 @@ export default async function PatientLayout({ children, params }: PatientLayoutP
         tabs={[
           { href: base, label: "Overview" },
           ...(clinic.permissions.has("appointments.read") ? [{ href: `${base}/appointments`, label: "Appointments" }] : []),
+          ...(clinic.permissions.has("consultations.read") ? [{ href: `${base}/visits`, label: "Visits" }] : []),
           ...(clinic.permissions.has("consultations.read") ? [{ href: `${base}/history`, label: "Medical history" }] : []),
           ...(clinic.permissions.has("documents.read") ? [{ href: `${base}/documents`, label: "Documents" }] : []),
           { href: `${base}/consent`, label: "Consent" },

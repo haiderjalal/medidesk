@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, History, ListChecks } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardPen, History, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,9 +13,10 @@ import { RescheduleForm } from "@/features/appointments/components/RescheduleFor
 import { StatusActions } from "@/features/appointments/components/StatusActions";
 import { getAppointment, type AppointmentHistoryEntry } from "@/features/appointments/repositories/appointment.repository";
 import { getNextStatuses, STATUS_BADGES } from "@/features/appointments/status";
+import { StartConsultationButton } from "@/features/consultations/components/StartConsultationButton";
 import { listLocations } from "@/features/clinics/repositories/setup.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
-import { requirePageClinic } from "@/lib/auth/guards";
+import { requirePageClinic, requirePageUser } from "@/lib/auth/guards";
 import { formatDay, formatTime, getLocalParts } from "@/lib/dates/calendar";
 import { formatDateTime, getToday } from "@/lib/dates/format";
 import { formatPhone } from "@/lib/phone";
@@ -29,7 +30,7 @@ function describeChange(entry: AppointmentHistoryEntry, timezone: string): strin
 }
 
 export default async function AppointmentPage({ params }: { params: Promise<{ appointmentId: string }> }): Promise<ReactElement> {
-  const clinic = await requirePageClinic();
+  const [user, clinic] = await Promise.all([requirePageUser(), requirePageClinic()]);
   if (!clinic.permissions.has("appointments.read")) return <NoAccess />;
   const [found, names, locations] = await Promise.all([
     getAppointment(clinic.id, (await params).appointmentId),
@@ -43,6 +44,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ap
   const today = getToday(clinic.timezone);
   const canUpdate = clinic.permissions.has("appointments.update");
   const next = canUpdate ? getNextStatuses({ status: appointment.status, startsAt: appointment.starts_at }, day === today) : [];
+  const canConsult = clinic.isDoctor && appointment.doctor_id === user.id && clinic.permissions.has("consultations.create") && (appointment.status === "checked_in" || appointment.status === "in_progress");
   const canMove = canUpdate && (appointment.status === "pending" || appointment.status === "confirmed");
   const details: [label: string, value: string | null | undefined][] = [
     ["Doctor", names.get(appointment.doctor_id) ?? "Former doctor"],
@@ -68,6 +70,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ap
               {details.filter(([, value]) => value).map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted">{label}</dt><dd className="font-medium break-words">{value}</dd></div>)}
             </dl>
           </Card>
+          {canConsult && patient ? <Card title="Consultation" description="Write the note and prescription for this visit." icon={ClipboardPen} accent="var(--color-coral)" action={<StartConsultationButton clinicId={clinic.id} patientId={patient.id} appointmentId={appointment.id} />} /> : null}
           {next.length > 0 ? <Card title="Next step" icon={ListChecks} accent="var(--color-teal)"><StatusActions clinicId={clinic.id} appointmentId={appointment.id} next={next} /></Card> : null}
           {canMove ? (
             <Card title="Move to another time" icon={CalendarClock} accent="var(--color-amber)">

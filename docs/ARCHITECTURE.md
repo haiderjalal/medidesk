@@ -82,7 +82,7 @@ Versions were read from the npm registry on 2026-12-26. Exact versions get pinne
 | @fullcalendar/react | 7.2.0 | **Not used** | See below and D13 |
 | @tanstack/react-table | 9.3.8 | 9.x | |
 | recharts | 3.11.3 | 3.x | |
-| @react-pdf/renderer | 4.9.2 | 4.x, after a spike | Urdu text shaping is unproven |
+| @react-pdf/renderer | 4.9.2 | **Not used** | See D16 |
 | date-fns, @date-fns/tz | 4.4.0, 1.5.0 | same | |
 | vitest, playwright | 5.1.2, 1.66.1 | same | |
 
@@ -240,7 +240,19 @@ Rescheduling keeps the same appointment, and history records the old and new tim
 
 ### Signing and amendments
 
-`sign_clinical_note()` checks that the caller is the authoring doctor, snapshots the content as version 1 and freezes the note with its vitals, diagnoses and template responses. Triggers reject later edits by any application role. A correction calls `amend_clinical_note()`, which adds a version with author, reason and time. Prescriptions follow the same rule: once signed, they can only be voided and replaced.
+`sign_clinical_note()` checks that the caller is the authoring doctor, snapshots the content as version 1 and freezes the note with its vitals and diagnoses. Triggers reject later edits by any application role. A correction calls `amend_clinical_note()`, which adds a version with author, reason and time. Prescriptions follow the same rule: once signed, they can only be voided and replaced.
+
+- Only the doctor who saw the patient can edit, sign, correct or void. Colleagues and owners can read, if their permissions allow it.
+- Signing a prescription needs a registration number on the doctor's profile. The printed page shows it with a line to sign by hand. **MediDesk does not claim an electronic signature, and the legal requirements for prescriptions are not yet confirmed.**
+- What was printed is stored on signing, so later changes to a name or address do not alter it.
+
+### Drafts
+
+`DraftSaver` (`src/lib/draftSaver.ts`) saves about a second after typing stops, one request at a time, and again before signing or leaving the page. A failed save is shown and retried every 10 seconds. If another tab saved first, the save is refused rather than overwriting. There is no offline storage: text typed while disconnected is lost if the page is closed, after a browser warning.
+
+### Allergy check
+
+The database compares the words of each medicine with the patient's active allergies, allowing small spelling differences. A match must be answered with a reason before signing. **It compares names only.** It does not know that amoxicillin is a penicillin, and checks no doses or interactions. The screen says so.
 
 ### Money
 
@@ -283,7 +295,7 @@ A transactional outbox: business transactions insert a `notifications` row, and 
 - No analytics or AI provider receives patient data.
 - Compliance is not claimed. That needs a legal review (see the plan, R3).
 
-**Known limit:** a permitted staff member reading through the Data API directly bypasses app-level access logging. RLS still restricts them to what they may see. If complete read logging becomes a requirement, clinical tables must move to a schema the API does not expose, readable only through logging functions. That is cheaper to decide before Phase 4.
+**Read logging:** notes, vitals, diagnoses and prescriptions can be read only through database functions that record the reader, so the Data API offers no way around the log. **Known limit:** allergies, medical history and current medicines are still ordinary tables under RLS. The app logs each view, but a permitted staff member calling the Data API directly could read them unlogged.
 
 ## 12. Interface design
 
@@ -334,3 +346,5 @@ No FHIR server is planned for the MVP. The schema keeps the mapping possible thr
 | D13 | Own calendar pages instead of FullCalendar | FullCalendar 7 | No client code or new dependency, keyboard access, and a free column per doctor. Costs drag and drop |
 | D14 | Patient search through a server action | Search text in the URL | Names, phones and CNICs stay out of browser history and request logs |
 | D15 | `@vercel/otel` with our own privacy filter | A monitoring vendor's SDK | Works with any OpenTelemetry service. Next.js's own fetch spans are off because they contain addresses |
+| D16 | Browser printing for prescriptions, including "Save as PDF" | A PDF library | The browser shapes Urdu correctly and nothing is stored or added. Fonts depend on the computer, and Urdu prints in a plain style rather than Nastaliq |
+| D17 | Notes and prescriptions readable only through logging functions | Tables with RLS and logging in the app | Reads cannot skip the log. New columns must be added to a function before a screen can show them |

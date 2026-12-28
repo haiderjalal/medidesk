@@ -9,7 +9,10 @@ const TENANT_TABLES = [
   "allergies", "patient_medications", "documents", "data_access_logs",
   "services", "doctor_services", "doctor_availability", "availability_exceptions",
   "appointments", "appointment_status_history", "waiting_queue",
+  "consultations", "medications", "prescription_templates",
 ];
+/** Readable only through functions that record who looked. */
+const SEALED_TABLES = ["clinical_notes", "clinical_note_versions", "vitals", "diagnoses", "prescriptions", "prescription_items"];
 
 let t: TestDatabase;
 let ownerA: string, ownerB: string, both: string, outsider: string, admin: string;
@@ -44,6 +47,13 @@ beforeAll(async () => {
     await t.as(owner, "select public.book_appointment($1, $2, $3, $4, now() + interval '1 day', null, gen_random_uuid())", [clinic, patient, owner, service!.id]);
     await t.as(owner, "select public.add_walk_in($1, $2, $3, false)", [clinic, patient, owner]);
     await t.as(owner, "select public.log_medical_history_view($1, $2)", [clinic, patient]);
+    const [visit] = await t.as<{ id: string }>(owner, "select public.start_consultation($1, $2, null) as id", [clinic, patient]);
+    await t.as(owner, "select public.save_consultation_draft($1, $2, 1, $3)", [clinic, visit!.id, JSON.stringify({ note: { plan: "Rest" }, vitals: { pulse: 70 }, diagnoses: [{ description: "Sample", status: "confirmed" }] })]);
+    await t.as(owner, "select public.sign_clinical_note($1, $2, 2)", [clinic, visit!.id]);
+    const [drug] = await t.as<{ id: string }>(owner, "select public.create_prescription($1, $2) as id", [clinic, visit!.id]);
+    await t.as(owner, "select public.save_prescription_draft($1, $2, 1, '', $3)", [clinic, drug!.id, JSON.stringify([{ medicine: "Sample" }])]);
+    await t.as(owner, "insert into public.medications (clinic_id, name) values ($1, 'Sample')", [clinic]);
+    await t.as(owner, "select public.save_prescription_set($1, 'Sample', $2)", [clinic, JSON.stringify([{ medicine: "Sample" }])]);
     await t.invite(owner, clinic, `pending-${clinic}@example.test`, await t.roleId("doctor"));
   }
   const memberA = await t.addMember(ownerA, clinicA, both, "both@example.test", "receptionist");
@@ -98,6 +108,14 @@ describe("clinic isolation", () => {
     expect(await t.as(ownerA, "select id from public.clinics")).toEqual([{ id: clinicA }]);
     expect(await t.as(ownerA, "select id from public.roles where clinic_id = $1", [clinicB])).toEqual([]);
     expect(await t.as(ownerA, "select id from public.profiles where id = $1", [ownerB])).toEqual([]);
+  });
+
+  it.each(SEALED_TABLES)("%s: nobody can read or write it directly", async (table) => {
+    expect((await t.admin(`select 1 from public.${table}`)).length).toBeGreaterThan(0);
+    for (const user of [ownerA, both, outsider, admin]) {
+      await expect(t.as(user, `select 1 from public.${table}`)).rejects.toThrow(/permission denied/);
+      await expect(t.as(user, `update public.${table} set clinic_id = clinic_id`)).rejects.toThrow(/permission denied/);
+    }
   });
 
   it("shows an outsider nothing", async () => {

@@ -42,6 +42,8 @@ function chooseShape(path: string): ReactElement {
   if (section === "calendar") return <><Title /><Buttons /><Buttons /><Bone className="h-[36rem] rounded-2xl" /></>;
   if (section === "patients" && item && item !== "new") return <><Bone className="h-5 w-24" /><Title /><Bone className="h-11 rounded-none" /><Columns><ListPanel rows={3} /><ListPanel rows={3} /></Columns></>;
   if (item === "new" || section === "settings" && !item) return <><Title /><FormPanel fields={6} /></>;
+  if (section === "consultations" && item || section === "prescriptions") return <><Title /><div className="grid items-start gap-6 *:min-w-0 lg:grid-cols-[1.7fr_1fr]"><FormPanel fields={8} /><ListPanel rows={3} /></div></>;
+  if (section === "consultations") return <><Title /><Buttons /><Panel><Rows count={8} /></Panel></>;
   if (section === "appointments" && item) return <><Title /><Columns><ListPanel rows={3} /><ListPanel rows={3} /></Columns></>;
   if (section === "appointments") return <><Title /><Buttons /><Panel><Rows count={8} /></Panel></>;
   if (section === "waiting-room") return <><Title /><ListPanel rows={1} /><Columns><ListPanel rows={3} /><ListPanel rows={3} /></Columns></>;
