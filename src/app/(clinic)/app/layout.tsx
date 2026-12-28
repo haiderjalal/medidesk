@@ -16,7 +16,7 @@ export default async function ClinicLayout({ children }: { children: ReactNode }
       navItems={getClinicNav(clinic.permissions)}
       banner={
         clinic.isWritable ? null : (
-          <p role="status" className="flex items-center gap-2.5 border-b border-warning/40 bg-warning-soft px-4 py-3 font-medium text-warning-text sm:px-6">
+          <p role="status" className="flex items-center gap-2.5 border-b border-warning/40 print:hidden bg-warning-soft px-4 py-3 font-medium text-warning-text sm:px-6">
             <Lock aria-hidden="true" size={18} className="shrink-0" />
             This clinic is read-only because its subscription is not active. You can still view everything.
           </p>

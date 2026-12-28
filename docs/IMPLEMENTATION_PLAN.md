@@ -1,7 +1,7 @@
 # MediDesk: Implementation Plan
 
-Status: **Phases 1 to 3 built, not yet tested against real Supabase.** Architecture approved 2026-12-27.
-Last updated: 2026-12-27
+Status: **Phases 1 to 4 built, not yet tested against real Supabase.** Architecture approved 2026-12-27.
+Last updated: 2026-12-28
 Related: [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE.md](DATABASE.md)
 
 ## Phase 1 status
@@ -44,6 +44,22 @@ Everything here is tested in PGlite and with component tests, and its screens we
 | Patient photo, data import, telling patients about changes | Not built |
 
 Defaults applied, to be confirmed: Q5 (a walk-in gets a token, not a slot), Q6 (no overbooking), Q7 (staff bookings start confirmed).
+
+## Phase 4 status
+
+Tested in PGlite and with component tests. The screens were used in a browser against the real migrations in PGlite, with made-up data. **None of it has run against real Supabase, and no doctor has reviewed it.**
+
+| Item | State |
+|---|---|
+| Consultation from the waiting room, an appointment or a patient, with autosave | Built |
+| Notes, measurements, diagnoses | Built. One built-in SOAP template |
+| Signing, corrections, version history | Built. Signed rows reject changes even from the database owner |
+| Prescriptions, medicine list, saved sets, voiding and replacing | Built |
+| Allergy warning | Built. Compares names only |
+| Printing and PDF through the browser, with Urdu (R10) | Built. Checked in Edge on Windows; other browsers and phones not checked |
+| Patient's visits | Built |
+
+Decided by the owner: Q8 and Q9 (yes, logged and revocable), Q11 (a line to sign by hand). Q10 uses its default. Rules chosen while building, to be confirmed: only the treating doctor can sign or correct; signing completes the visit; a prescription needs a registration number; temperature is in °F.
 
 ## 1. State at planning time (2026-12-26)
 
@@ -259,7 +275,7 @@ AI assistance, telemedicine, WhatsApp and SMS, FHIR server, full multi-branch fe
 | R7 | Double booking or incorrect balances under load | High | Database constraints, row locks, concurrency tests |
 | R8 | A prescribing error is blamed on the software | High | Doctor signs everything; allergy warnings state their limits; no AI authorisation |
 | R9 | FullCalendar 7 is new, and its doctor-column view is separately licensed | Closed | Own calendar pages (D13) |
-| R10 | PDF output handles Urdu script badly | Medium | Spike in Phase 4; browser printing as fallback |
+| R10 | PDF output handles Urdu script badly | Closed | Browser printing (D16) |
 | R11 | TypeScript and ESLint are held a major version back | Low | Revisit when `typescript-eslint` and the Next config widen support |
 | R12 | Shared reception computers left signed in | Medium | Idle timeout, quick sign-out, session list |
 | R13 | Local payment gateways have unknown commercial terms | Medium | Manual recording first; verify before integrating |
@@ -308,4 +324,4 @@ Test groups run in parallel where they share no state; database suites use separ
 
 ## 10. Next step
 
-Create a Supabase development project (see [SETUP.md](SETUP.md)), then test every screen from Phases 1 to 3 against it, including an upload and two people booking the same time at once. Phase 4 needs answers to Q8 to Q11.
+Create a Supabase development project (see [SETUP.md](SETUP.md)), then test every screen from Phases 1 to 4 against it, including an upload and two people booking the same time at once. Have a doctor try a consultation and a printed prescription. Phase 5 needs answers to Q12 to Q14.

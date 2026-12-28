@@ -150,8 +150,12 @@ Each is `security definer` with an empty `search_path`, takes the caller from `a
 | `add_walk_in`, `update_queue_entry` | Token under a lock on the doctor; keeps the queue and its appointment in step |
 | `set_doctor_hours`, `add_availability_exception`, `save_service` | Schedule and service changes. Closing hours counts the affected appointments and never cancels them |
 | `register_patient`, `finish_document_upload`, `open_document`, `log_medical_history_view` | Numbering; upload completion; access logging |
-| `sign_clinical_note`, `amend_clinical_note` | Version snapshot, freeze, audit |
-| `sign_prescription`, `void_prescription` | Doctor check, number, freeze, audit |
+| `start_consultation`, `cancel_consultation` | Links today's appointment or queue entry and moves it on. Calling it twice opens the same one |
+| `save_consultation_draft`, `save_prescription_draft` | Refuse an outdated revision, but accept the same save sent twice. The second also returns allergy warnings |
+| `open_consultation`, `list_patient_visits`, `open_prescription` | The only way to read notes and prescriptions. Each records who looked, at most once every 5 minutes |
+| `sign_clinical_note`, `amend_clinical_note` | Author check, version snapshot, freeze, audit. Signing completes the visit |
+| `create_prescription`, `sign_prescription`, `void_prescription`, `discard_prescription` | Doctor check, registration number required, allergy reason required on a match, number, freeze, audit. Voiding can open a corrected draft |
+| `save_prescription_set` | Saves a set under a name that is not in use |
 | `issue_invoice`, `void_invoice` | Totals, number, ledger, audit |
 | `record_payment` | Locks invoices, payment, allocations, ledger, audit |
 | `record_refund` | Limits to refundable amount, negative allocations, ledger, audit |
@@ -232,18 +236,18 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 |---|---|---|---|
 | `medical_specialties` | Platform list. Unique `code` | read all | 1 |
 | `clinic_specialties` | Unique `(clinic_id, specialty_id)` | `clinic.settings.manage` | 1 |
-| `consultations` | As drafted. Status: open, completed, cancelled. At most one per appointment. Unique `(clinic_id, patient_id, id)` | `consultations.*` | 4 |
-| `clinical_notes` | Working draft: SOAP fields plus chief complaint, symptoms, history, examination, follow-up. Frozen when signed | R, F to sign | 4 |
-| `clinical_note_versions` | Full JSON snapshot, version, author, reason. Unique `(note_id, version_number)` | A, F | 4 |
-| `vitals` | As drafted. Blood pressure is two rows. Plausible ranges checked in the app | `consultations.*` | 4 |
-| `diagnoses` | As drafted. Coding optional. Status: provisional, confirmed, ruled_out | `consultations.*` | 4 |
-| `medications` | Catalogue. Null clinic = platform entry | read | 4 |
-| `prescriptions` | As drafted, plus `voided_at`, reason and `replaces_id`. Status: draft, signed, voided. Number assigned on signing | R, F to sign | 4 |
-| `prescription_items` | As drafted, plus `refills`, `sort_order`. Name and strength are snapshots | with parent | 4 |
-| `prescription_templates` | Saved item sets per clinic or doctor | `prescriptions.create` | 4 |
+| `consultations` | Who was seen, by whom and when. Status: open, completed, cancelled with a reason. At most one per appointment. Names the exact template version. Unique `(clinic_id, patient_id, id)` | read `consultations.read`; F | 4 |
+| `clinical_notes` | Chief complaint, subjective, objective, assessment, plan, follow-up. `revision` grows with every save, so an outdated tab is refused. Frozen when signed | F only | 4 |
+| `clinical_note_versions` | Full JSON snapshot (note, vitals, diagnoses), version, author, author's name that day, reason. Version 1 is what was signed. Append-only | F only | 4 |
+| `vitals` | One row per type, and one fixed unit per type (temperature °F, weight kg, height cm, glucose mg/dL). Blood pressure is two rows. Plausible ranges checked in the app | F only | 4 |
+| `diagnoses` | Description, optional code. Status: provisional, confirmed, ruled_out | F only | 4 |
+| `medications` | The clinic's own medicine list, used for suggestions. MediDesk supplies no catalogue. Removed by `active` | `prescriptions.read`, `prescriptions.create` | 4 |
+| `prescriptions` | Status: draft, signed, voided, discarded. Number and `issued` snapshot (doctor, clinic, patient, allergy warnings and reason) set on signing. `replaces_id`. One draft per consultation | F only | 4 |
+| `prescription_items` | Medicine, strength, dose, frequency, duration, quantity, instructions, as free text. No refills: nothing would act on them | F only | 4 |
+| `prescription_templates` | Saved sets, shared by the clinic's prescribers. Never hold patient details | `prescriptions.read`, F to create | 4 |
 | `clinical_template_categories` | Grouping | `templates.manage` | 7 |
 | `clinical_templates` | One row per version: `template_key`, `version`, `schema`. Unique `(clinic_id, template_key, version)`. Published rows are immutable | `templates.manage` | 4 |
-| `clinical_template_responses` | Exact template row used, plus answers | `consultations.*` | 4 |
+| `clinical_template_responses` | Exact template row used, plus answers. Comes with the template editor; until then only the built-in SOAP template exists | `consultations.*` | 7 |
 | `clinical_procedures` | Procedure, date, performer, outcome | `consultations.*` | 7 |
 | `referrals`, `lab_requests`, `lab_results` | Listed in the spec without columns or workflow. **Needs requirements** before design | TBD | later |
 
@@ -268,7 +272,7 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 | `intake_forms`, `intake_form_responses` | Versioned definition and submitted answers. Staff review before anything enters the record | R | 6 |
 | `webhook_events` | Provider, unique event ID, processed time | server only | when needed |
 | `audit_logs` | As drafted, plus `request_id`. Metadata lists changed field *names*, not clinical values | A; `audit.read` | 1 |
-| `data_access_logs` | As drafted | A; `audit.read` | 2 |
+| `data_access_logs` | Who opened a medical history, ID number, document, consultation or prescription | A; `audit.read` | 2, 4 |
 | `security_events` | Failed logins, denied access, rate limits | A; admin | 1 |
 | `rate_limits` | Key hash, window, count | server only | 1 |
 | `clinic_counters` | Clinic, kind, next value | F | 1 |
@@ -279,6 +283,7 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 - RLS is enabled in the **same migration** that creates each table. A CI test fails if any `public` table lacks it.
 - `anon` has no table access. Public pages call `get_public_clinic(slug)`, `get_public_slots(...)` and `request_public_booking(...)`, which return only published fields.
 - `authenticated` gets only the operations a table needs. No tenant table grants `DELETE`, except draft child rows such as unsigned prescription items.
+- **Sealed tables:** `clinical_notes`, `clinical_note_versions`, `vitals`, `diagnoses`, `prescriptions` and `prescription_items` have RLS, no policies and no grants. Nobody can read or write them through the Data API, only through the functions above.
 - UPDATE policies have both `USING` and `WITH CHECK`, so a row cannot be moved to another clinic. `clinic_id` is immutable by trigger.
 - Patient policies are separate from staff policies and require release where applicable.
 - Storage policies read the clinic ID from the object path and apply the same helper.
@@ -302,7 +307,7 @@ For every tenant table, using two clinics and each role:
 |---|---|---|
 | `patients` | `(clinic_id, phone_e164)`; trigram on `full_name` | Search, duplicates |
 | `appointments` | `(clinic_id, starts_at)`, `(clinic_id, doctor_id, starts_at)`, `(clinic_id, patient_id, starts_at desc)` | Calendar, history |
-| `consultations` | `(clinic_id, patient_id, consultation_date desc)` | Timeline |
+| `consultations` | `(clinic_id, patient_id, started_at desc)`, `(clinic_id, doctor_id, started_at desc)` | Timeline, unsigned notes |
 | `invoices` | `(clinic_id, issued_at)`, `(clinic_id, patient_id)` | Reports, balances |
 | `payments` | `(clinic_id, received_at)` | Daily collection |
 | `notifications` | `(send_after)` where status is pending | Job runner |

@@ -13,7 +13,7 @@ const route = vi.hoisted(() => ({ path: "/app" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => route.path }));
 vi.mock("@/features/appointments/actions/appointment.actions", () => ({ updateQueueEntryAction: vi.fn() }));
 
-const item = (token: number, more: Partial<QueueItem> = {}): QueueItem => ({ id: `id-${token}`, token, isUrgent: false, status: "waiting", name: `Sample ${token}`, detail: "Walk-in", href: null, hasAppointment: false, ...more });
+const item = (token: number, more: Partial<QueueItem> = {}): QueueItem => ({ id: `id-${token}`, token, isUrgent: false, status: "waiting", name: `Sample ${token}`, detail: "Walk-in", href: null, patientId: null, appointmentId: null, ...more });
 const items = [item(1), item(2), item(3, { isUrgent: true })];
 const order = () => within(screen.getAllByRole("list")[0]!).getAllByRole("listitem").map((row) => /Sample \d/.exec(row.textContent ?? "")![0]);
 
