@@ -20,7 +20,7 @@ export default async function PortalVisitPage({ params }: { params: Promise<{ ac
   return (
     <>
       <PageHeader icon={ClipboardPen} title={`Visit on ${formatDate(visit.started_at, clinic.timezone)}`} description={visit.doctor_name} back={{ href: `/portal/${id}/records`, label: "Records" }} />
-      <Card title="Doctor's note" description={`${visit.version > 1 ? "Corrected" : "Signed"} ${formatDateTime(visit.signed_at, clinic.timezone)}`} icon={FileText}><NoteView content={visit.content} /></Card>
+      <Card title="Doctor's note" description={`${visit.version > 1 ? "Corrected" : "Signed"} ${formatDateTime(visit.signed_at, clinic.timezone)}`} icon={FileText}><NoteView content={visit.content} template={visit.template} /></Card>
       <p className="text-muted">Ask your doctor if you do not understand something here.</p>
     </>
   );

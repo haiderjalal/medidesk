@@ -100,7 +100,7 @@ describe("notes", () => {
     expect(await save(id, 1)).toBe(2);
     await expect(save(id, 1, { note: { plan: "Old tab" }, vitals: {}, diagnoses: [] })).rejects.toThrow(/DRAFT_CHANGED/);
     await expect(sign(id, 1)).rejects.toThrow(/DRAFT_CHANGED/);
-    await expect(save(id, 2, { ...NOTE, vitals: { mood: 5 } })).rejects.toThrow(/vitals_type_check/);
+    await expect(save(id, 2, { ...NOTE, vitals: { mood: 5 } })).rejects.toThrow(/invalid note/);
     expect((await open(id))!.draft).toEqual(NOTE);
   });
 

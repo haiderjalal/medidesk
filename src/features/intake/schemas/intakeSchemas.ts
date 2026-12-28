@@ -3,7 +3,7 @@ import { z } from "zod";
 export const QUESTION_TYPES = ["short", "long", "yes_no", "choice"] as const;
 export const QUESTION_TYPE_LABELS: Record<(typeof QUESTION_TYPES)[number], string> = { short: "Short text", long: "Long text", yes_no: "Yes or no", choice: "One of a list" };
 export const MAX_QUESTIONS = 40;
-const MAX_ANSWER = { short: 200, long: 2000, yes_no: 3, choice: 120 } as const;
+export const MAX_ANSWER = { short: 200, long: 2000, yes_no: 3, choice: 120 } as const;
 
 export const questionSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]{1,40}$/),

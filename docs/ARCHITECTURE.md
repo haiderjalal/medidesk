@@ -204,7 +204,7 @@ Effective permissions = role permissions + member grants - member denials. Deny 
 
 Defaults are data in `role_permissions`, so clinics can adjust them. An owner cannot remove the last active owner or grant a permission they do not hold.
 
-**Platform admins** receive no clinic permissions. Clinical access for support requires a `support_access_grants` row that the clinic owner approves, names a reason, expires automatically and is logged on each use.
+**Platform admins** receive no clinic permissions. Support access requires a `support_access_grants` row that the clinic owner approves, names a reason, expires automatically and is logged when used. It covers settings, staff and counts, through one function (`platform_view_clinic`), and never clinical records. It adds no RLS policy, so approval opens no table.
 
 **Patients** are not clinic members. Access flows through `patient_portal_accounts` and covers only their own records that have been released to the portal.
 
@@ -286,6 +286,14 @@ A transactional outbox: business transactions insert a `notifications` row, and 
 
 - Changing a form adds a version; forms already sent keep their questions. Submitted answers cannot change.
 - Reading answers needs `consultations.read` and is logged. A clinician decides what to add to the record.
+
+### Plans and limits
+
+Clinics pay outside MediDesk. An administrator puts a clinic on a plan until a date and records the payment (`platform_set_plan`). Limits are checked by triggers on `clinic_members` and `doctor_profiles` when someone becomes active, so every way of adding a person is covered, and again when inviting, so the person inviting is told first. Registering patients and recording care are never limited. The subscription and support pages use `requireClinicContact`, which keeps working after a subscription lapses.
+
+### Note templates
+
+A template adds questions to the ordinary note. Saving one adds a version; a visit keeps the exact version it used, and its answers are part of the signed snapshot. Starters belong to no clinic and cannot be used until a clinic saves its own copy.
 
 ## 9. Files
 

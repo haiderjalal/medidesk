@@ -5,22 +5,20 @@ import type { ReactElement } from "react";
 import { Logo, LogoMark } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 
-/** Only features that work today. Move an item here from COMING_NEXT when its phase ships. */
+/** Only features that work today. */
 const READY = [
   { icon: CalendarDays, title: "Appointments and waiting room", text: "Book only times that are free, move or cancel visits, and give walk-ins a token." },
   { icon: UsersRound, title: "Patient records", text: "Register patients in seconds, find them by name or phone, and keep history and documents together." },
   { icon: FileText, title: "Visit notes and prescriptions", text: "Write notes that save as you type, sign them, and print the prescription. Signed records can only be corrected, never overwritten." },
+  { icon: Stethoscope, title: "Note templates for each specialty", text: "Add your own questions to a visit note. Start from an example for your specialty and change it to suit you." },
   { icon: MonitorSmartphone, title: "Online booking and patient portal", text: "Share a page where patients ask for an appointment. In the portal they see their visits and only the records you share." },
   { icon: ReceiptText, title: "Invoices, payments and receipts", text: "Charge for a visit, take full or part payment, print the receipt, and see who still owes you." },
-  { icon: ChartNoAxesColumn, title: "Daily collection report", text: "See what came in each day, by payment method, by staff member and by doctor." },
+  { icon: ChartNoAxesColumn, title: "Reports", text: "See what came in, who still owes you, how busy each doctor was, and the most common diagnoses." },
   { icon: UserPlus, title: "Invite your team", text: "Send each person their own link. Suspend or remove access at any time." },
   { icon: ShieldCheck, title: "Decide who sees what", text: "Start from ready-made roles, write your own, or make an exception for one person." },
   { icon: MapPin, title: "Every branch and specialty", text: "Keep your locations and specialties in one place, and close a branch without losing it." },
   { icon: KeyRound, title: "Two-step sign-in", text: "Add a code from your phone. Idle sessions sign out by themselves after 30 minutes." },
   { icon: ScrollText, title: "A record of changes", text: "Look back at who changed what in your clinic, and when." },
-];
-const COMING_NEXT = [
-  { icon: Stethoscope, title: "Note templates for each specialty" },
 ];
 const STEPS = [
   { title: "Create your account", text: "Use your email and confirm it from the link we send." },
@@ -34,26 +32,17 @@ export function HomeSections(): ReactElement {
     <div className="mx-auto max-w-6xl space-y-28 px-5 py-28 sm:space-y-40 sm:px-10 sm:py-40">
       <section id="features" className="scroll-mt-24">
         <h2 className={HEADING}>What you can do today</h2>
-        <div className="mt-12 grid gap-12 lg:grid-cols-[1.7fr_1fr] lg:gap-16">
-          <ul className="divide-y divide-white/15 border-y border-white/15">
-            {READY.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="flex gap-5 py-6">
-                <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-mint" />
-                <div>
-                  <h3 className="text-lg font-bold">{title}</h3>
-                  <p className="mt-1 text-base text-white/75">{text}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <div className="self-start rounded-3xl border border-dashed border-white/30 p-6 sm:p-8">
-            <h3 className="text-lg font-bold">Coming next</h3>
-            <p className="mt-1 text-base text-white/75">Planned, and not available yet.</p>
-            <ul className="mt-6 space-y-4 text-base">
-              {COMING_NEXT.map(({ icon: Icon, title }) => <li key={title} className="flex items-center gap-3 text-white/85"><Icon aria-hidden="true" className="size-5 shrink-0 text-white/60" />{title}</li>)}
-            </ul>
-          </div>
-        </div>
+        <ul className="mt-12 grid border-t border-white/15 lg:grid-cols-2 lg:gap-x-16">
+          {READY.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex gap-5 border-b border-white/15 py-6">
+              <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-mint" />
+              <div>
+                <h3 className="text-lg font-bold">{title}</h3>
+                <p className="mt-1 text-base text-white/75">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section id="start" className="scroll-mt-24">

@@ -22,7 +22,8 @@ import { RoleBreakdown } from "@/features/staff/components/RoleBreakdown";
 import { listMembers, listOpenInvitations, listRoles } from "@/features/staff/repositories/staff.repository";
 import { listServices } from "@/features/services/repositories/service.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
-import { requirePageClinic, requirePageUser } from "@/lib/auth/guards";
+import { listSupportAccess } from "@/features/support/repositories/support.repository";
+import { isClinicContact, requirePageClinic, requirePageUser } from "@/lib/auth/guards";
 import { addDays, startOfDay } from "@/lib/dates/calendar";
 import { formatDate, getDaysLeft, getToday } from "@/lib/dates/format";
 import { formatMoney } from "@/lib/money";
@@ -38,7 +39,7 @@ export default async function DashboardPage(): Promise<ReactElement> {
   const canManageClinic = clinic.permissions.has("clinic.settings.manage");
   const canSeeAppointments = clinic.permissions.has("appointments.read");
   const today = getToday(clinic.timezone);
-  const [fullName, subscription, profile, locations, allSpecialties, specialtyIds, members, invitations, roles, activity, todaysAppointments, queue, peopleNames, services, money, onlineRequests] = await Promise.all([
+  const [fullName, subscription, profile, locations, allSpecialties, specialtyIds, members, invitations, roles, activity, todaysAppointments, queue, peopleNames, services, money, onlineRequests, supportAccess] = await Promise.all([
     getFullName(user.id),
     getSubscription(clinic.id),
     getClinicProfile(clinic.id),
@@ -55,6 +56,7 @@ export default async function DashboardPage(): Promise<ReactElement> {
     listServices(clinic.id),
     clinic.permissions.has("reports.read") ? getCollectionReport(clinic.id, today, today) : null,
     canSeeAppointments ? Promise.all([listWaitingRequests(clinic.id), listPendingAppointments(clinic.id)]).then(([requests, pending]) => requests.length + pending.length) : 0,
+    clinic.roleKey === "clinic_owner" ? listSupportAccess(clinic.id) : [],
   ]);
   const specialties = allSpecialties.filter(({ id }) => specialtyIds.includes(id)).map(({ name }) => name);
   const openLocations = locations.filter(({ active }) => active).length;
@@ -75,6 +77,8 @@ export default async function DashboardPage(): Promise<ReactElement> {
     <>
       <DashboardWelcome fullName={fullName} isDoctor={clinic.isDoctor} timezone={clinic.timezone} canInvite={canManageStaff && clinic.isWritable} canManageClinic={canManageClinic} />
       {onlineRequests > 0 ? <Notice tone="warning"><Link className="link" href="/app/booking-requests">{onlineRequests === 1 ? "1 online request is" : `${onlineRequests} online requests are`} waiting for your answer</Link></Notice> : null}
+      {supportAccess.some(({ state }) => state === "requested") ? <Notice tone="warning"><Link className="link" href="/app/settings/support">MediDesk support is asking for access and waiting for your answer</Link></Notice> : null}
+      {supportAccess.some(({ state }) => state === "approved") ? <Notice tone="warning"><Link className="link" href="/app/settings/support">MediDesk support can see your settings and staff list now</Link></Notice> : null}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {canSeeAppointments ? (
           <>
@@ -119,7 +123,7 @@ export default async function DashboardPage(): Promise<ReactElement> {
           </Card>
         </div>
         <div className="space-y-6">
-          <Card title="Subscription" icon={CalendarClock} accent="var(--color-amber)">
+          <Card title="Subscription" icon={CalendarClock} accent="var(--color-amber)" action={isClinicContact(clinic) ? <Link className="link py-1" href="/app/settings/subscription">Details</Link> : null}>
             {subscription ? (
               <div className="space-y-3">
                 <StatusBadge tone={clinic.isWritable ? "success" : "warning"} label={clinic.isWritable ? (subscription.status === "trialing" ? "Trial" : "Active") : "Read-only"} />

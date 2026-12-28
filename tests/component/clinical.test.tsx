@@ -9,15 +9,16 @@ import { PrescriptionSheet } from "@/features/prescriptions/components/Prescript
 import type { IssuedPrescription } from "@/features/prescriptions/repositories/prescription.repository";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
-const actions = vi.hoisted(() => ({ saveNote: vi.fn(), signNote: vi.fn(), cancel: vi.fn(), create: vi.fn(), save: vi.fn(), sign: vi.fn(), discard: vi.fn(), saveSet: vi.fn() }));
+const actions = vi.hoisted(() => ({ saveNote: vi.fn(), signNote: vi.fn(), cancel: vi.fn(), choose: vi.fn(), create: vi.fn(), save: vi.fn(), sign: vi.fn(), discard: vi.fn(), saveSet: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("@/features/consultations/actions/consultation.actions", () => ({ saveNoteAction: actions.saveNote, signNoteAction: actions.signNote, cancelConsultationAction: actions.cancel }));
+vi.mock("@/features/consultations/actions/consultation.actions", () => ({ saveNoteAction: actions.saveNote, signNoteAction: actions.signNote, cancelConsultationAction: actions.cancel, chooseTemplateAction: actions.choose }));
 vi.mock("@/features/prescriptions/actions/prescription.actions", () => ({
   createPrescriptionAction: actions.create, savePrescriptionAction: actions.save, signPrescriptionAction: actions.sign, discardPrescriptionAction: actions.discard, saveSetAction: actions.saveSet,
 }));
 
 const done = (data?: unknown) => ({ success: true, data });
-const EMPTY_NOTE = { note: { chief_complaint: "", subjective: "", objective: "", assessment: "", plan: "", follow_up: "" }, vitals: {}, diagnoses: [] };
+const EMPTY_NOTE = { note: { chief_complaint: "", subjective: "", objective: "", assessment: "", plan: "", follow_up: "" }, vitals: {}, diagnoses: [], answers: {}, procedures: [] };
+const SOAP = { id: "soap", name: "SOAP note", questions: [] };
 const ITEM = { medicine: "Paracetamol", strength: "500 mg", dose: "1 tablet", frequency: "Twice a day", duration: "", quantity: "", instructions: "کھانے کے بعد" };
 const WARNING = { medicine: "Amoxicillin", substance: "Penicillin", severity: "severe" as const, reaction: "Rash" };
 
@@ -32,7 +33,7 @@ beforeEach(() => {
   actions.sign.mockResolvedValue(done());
 });
 
-const showNote = () => render(<ConsultationEditor clinicId="c" consultationId="v" revision={1} content={EMPTY_NOTE} canSign canPrescribe hasDraftPrescription={false}>None</ConsultationEditor>);
+const showNote = () => render(<ConsultationEditor clinicId="c" consultationId="v" revision={1} content={EMPTY_NOTE} template={SOAP} templates={[SOAP]} canSign canPrescribe hasDraftPrescription={false}>None</ConsultationEditor>);
 const showEditor = (props: Partial<Parameters<typeof PrescriptionEditor>[0]> = {}) => render(
   <PrescriptionEditor clinicId="c" prescriptionId="p" consultationId="v" revision={1} advice="" items={[]} warnings={[]} medicines={[{ id: "m", name: "Paracetamol", strength: "500 mg", active: true }]} sets={[]} canSign {...props} />,
 );
@@ -45,6 +46,19 @@ it("saves the last words before signing a note", async () => {
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Sign and finish" }));
   await waitFor(() => expect(actions.signNote).toHaveBeenCalledWith({ clinicId: "c", consultationId: "v", revision: 2 }));
   expect(actions.saveNote.mock.lastCall![0].content.note.plan).toBe("Rest");
+});
+
+it("asks before changing the template would remove answers, and saves first", async () => {
+  const user = userEvent.setup();
+  actions.choose.mockResolvedValue(done());
+  const dental = { id: "dental", name: "Dental", questions: [{ id: "q1", label: "Tooth", type: "short" as const, required: false, options: [] }] };
+  render(<ConsultationEditor clinicId="c" consultationId="v" revision={1} content={EMPTY_NOTE} template={dental} templates={[SOAP, dental]} canSign canPrescribe hasDraftPrescription={false}>None</ConsultationEditor>);
+  await user.type(screen.getByLabelText("Tooth"), "36");
+  await user.selectOptions(screen.getByLabelText("Template"), "soap");
+  expect(actions.choose).not.toHaveBeenCalled();
+  await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Change template" }));
+  await waitFor(() => expect(actions.choose).toHaveBeenCalledWith({ clinicId: "c", consultationId: "v", revision: 2, templateId: "soap" }));
+  expect(actions.saveNote.mock.lastCall![0].content.answers).toEqual({ q1: "36" });
 });
 
 it("does not sign a note with an impossible measurement, or when saving fails", async () => {

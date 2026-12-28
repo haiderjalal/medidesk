@@ -9,11 +9,11 @@ import { Notice } from "@/components/shared/Notice";
 import { SaveIndicator } from "@/components/shared/SaveIndicator";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { TextField } from "@/components/ui/field";
-import { cancelConsultationAction, saveNoteAction, signNoteAction } from "@/features/consultations/actions/consultation.actions";
+import { SelectField, TextField } from "@/components/ui/field";
+import { cancelConsultationAction, chooseTemplateAction, saveNoteAction, signNoteAction } from "@/features/consultations/actions/consultation.actions";
 import { NoteFields } from "@/features/consultations/components/NoteFields";
 import { findProblems, hasProblems, toContent, toDraft, type NoteDraft } from "@/features/consultations/note";
-import type { NoteContent } from "@/features/consultations/schemas/consultationSchemas";
+import type { NoteContent, NoteTemplate } from "@/features/consultations/schemas/consultationSchemas";
 import { createPrescriptionAction } from "@/features/prescriptions/actions/prescription.actions";
 import { useDraft } from "@/hooks/useDraft";
 import type { ActionResult } from "@/types/action";
@@ -23,6 +23,9 @@ interface ConsultationEditorProps {
   consultationId: string;
   revision: number;
   content: NoteContent;
+  template: NoteTemplate;
+  /** What this doctor can choose from. The one in use may have been archived since. */
+  templates: { id: string; name: string }[];
   canSign: boolean;
   canPrescribe: boolean;
   hasDraftPrescription: boolean;
@@ -30,7 +33,7 @@ interface ConsultationEditorProps {
   children: ReactNode;
 }
 
-export function ConsultationEditor({ clinicId, consultationId, revision, content, canSign, canPrescribe, hasDraftPrescription, children }: ConsultationEditorProps): ReactElement {
+export function ConsultationEditor({ clinicId, consultationId, revision, content, template, templates, canSign, canPrescribe, hasDraftPrescription, children }: ConsultationEditorProps): ReactElement {
   const router = useRouter();
   const reference = { clinicId, consultationId };
   const { value, update, saver, state } = useDraft<NoteDraft, { revision: number }>({
@@ -38,6 +41,7 @@ export function ConsultationEditor({ clinicId, consultationId, revision, content
     revision,
     save: (draft, current) => saveNoteAction({ ...reference, revision: current, content: toContent(draft) }),
   });
+  const [nextTemplate, setNextTemplate] = useState<string | null>(null);
   const [asking, setAsking] = useState<"sign" | "cancel" | null>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -48,15 +52,23 @@ export function ConsultationEditor({ clinicId, consultationId, revision, content
   const runSaved = (action: (revision: number) => Promise<ActionResult<unknown>>) => startTransition(async () => {
     setError(null);
     const saved = await saver.flush();
-    if (saved === null) return setAsking(null);
+    if (saved === null) {
+      setNextTemplate(null);
+      return setAsking(null);
+    }
     const result = await action(saved).catch(() => null);
     setAsking(null);
+    setNextTemplate(null);
     if (!result?.success) setError(result?.message ?? "Could not reach the server. Reload the page to see whether this worked.");
   });
   const finish = (result: ActionResult<unknown>) => {
     if (result.success) saver.finish();
     return result;
   };
+  // The page answers with the new questions, and starts this form again.
+  const switchTemplate = (templateId: string) => runSaved(async (current) => finish(await chooseTemplateAction({ ...reference, revision: current, templateId })));
+  const pickTemplate = (templateId: string) => (Object.values(value.answers).some((answer) => answer.trim()) ? setNextTemplate(templateId) : switchTemplate(templateId));
+  const choices = templates.some(({ id }) => id === template.id) ? templates : [template, ...templates];
   const prescribe = () => runSaved(async () => {
     const result = await createPrescriptionAction(reference);
     if (result.success) router.push(`/app/prescriptions/${result.data.id}`);
@@ -65,7 +77,14 @@ export function ConsultationEditor({ clinicId, consultationId, revision, content
 
   return (
     <div className="space-y-6">
-      <NoteFields value={value} onChange={update} problems={problems} />
+      {choices.length > 1 ? (
+        <Card>
+          <SelectField label="Template" hint="Adds questions to the note. Your next visit starts with the same one." value={template.id} disabled={isPending} onChange={(event) => pickTemplate(event.target.value)}>
+            {choices.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </SelectField>
+        </Card>
+      ) : null}
+      <NoteFields value={value} onChange={update} problems={problems} template={template} />
       <Card title="Prescriptions" icon={Pill} accent="var(--color-teal)" action={canPrescribe && !hasDraftPrescription ? <Button variant="outline" disabled={isPending} onClick={prescribe}>Write one</Button> : null}>{children}</Card>
       <div className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur-md sm:mx-0 sm:rounded-t-2xl sm:border-x sm:px-6">
         {state.status === "failed" ? <Notice tone="danger">{state.message}</Notice> : null}
@@ -86,6 +105,16 @@ export function ConsultationEditor({ clinicId, consultationId, revision, content
         tone="primary"
         isPending={isPending}
         onConfirm={() => runSaved(async (current) => finish(await signNoteAction({ ...reference, revision: current })))}
+      />
+      <ConfirmationDialog
+        open={nextTemplate !== null}
+        onOpenChange={() => setNextTemplate(null)}
+        title="Change the template?"
+        description={`Your answers under "${template.name}" will be removed. The rest of the note stays.`}
+        confirmLabel="Change template"
+        dismissLabel="Go back"
+        isPending={isPending}
+        onConfirm={() => { if (nextTemplate) switchTemplate(nextTemplate); }}
       />
       <ConfirmationDialog
         open={asking === "cancel"}

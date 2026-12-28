@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 
-import { amendNote, cancelConsultation, saveNote, signNote, startConsultation } from "@/features/consultations/repositories/consultation.repository";
-import { amendNoteSchema, cancelConsultationSchema, saveNoteSchema, signNoteSchema, startConsultationSchema } from "@/features/consultations/schemas/consultationSchemas";
+import { amendNote, cancelConsultation, chooseTemplate, saveNote, signNote, startConsultation } from "@/features/consultations/repositories/consultation.repository";
+import { amendNoteSchema, cancelConsultationSchema, chooseTemplateSchema, saveNoteSchema, signNoteSchema, startConsultationSchema } from "@/features/consultations/schemas/consultationSchemas";
 import { runAction } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/guards";
 import type { ActionResult } from "@/types/action";
@@ -25,6 +25,15 @@ export async function saveNoteAction(input: unknown): Promise<ActionResult<{ rev
   return runAction("save_note", saveNoteSchema, input, async (data) => {
     await requirePermission(data.clinicId, "consultations.create");
     return { revision: await saveNote(data) };
+  });
+}
+
+export async function chooseTemplateAction(input: unknown): Promise<ActionResult> {
+  return runAction("choose_template", chooseTemplateSchema, input, async (data) => {
+    await requirePermission(data.clinicId, "consultations.create");
+    await chooseTemplate(data);
+    revalidatePath(`/app/consultations/${data.consultationId}`);
+    return undefined;
   });
 }
 
