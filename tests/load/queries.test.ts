@@ -8,6 +8,7 @@ const OTHER_CLINICS = 20;
 const PATIENTS_PER_CLINIC = 4_000;
 const PATIENTS = 20_000;
 const APPOINTMENTS = 120_000;
+const INVOICES = 100_000;
 const RUNS = 15;
 /** Generous, because this is one in-process database without the network. It catches queries that read whole tables. */
 const P95_LIMIT_MS = 150;
@@ -43,6 +44,21 @@ async function addAppointments(clinicId: string, doctors: string[], serviceId: s
   );
 }
 
+/** One invoice an hour or more for years. One in seven is unpaid, and the rest have one payment. */
+async function addInvoices(clinicId: string, doctorId: string, count: number, createdBy: string): Promise<void> {
+  await t.admin(
+    `insert into public.invoices (id, clinic_id, patient_id, doctor_id, status, number, subtotal_minor, total_minor, issued, issued_at, issued_by, created_by, created_at)
+     select gen_random_uuid(), $1, p.ids[1 + (n * 7) % cardinality(p.ids)], $2, 'issued', 'INV-' || lpad(n::text, 6, '0'), 200000, 200000, '{}', s.at, $4, $4, s.at
+     from generate_series(1, $3::int) n cross join (select array_agg(id) as ids from public.patients where clinic_id = $1) p
+     cross join lateral (select now() - n * interval '5 minutes' as at) s`, [clinicId, doctorId, count, createdBy]);
+  await t.admin(
+    `insert into public.payments (id, clinic_id, patient_id, number, amount_minor, method, issued, received_by, received_at)
+     select id, clinic_id, patient_id, 'RCT-' || number, total_minor, 'cash', '{}', issued_by, issued_at from public.invoices where clinic_id = $1 and right(number, 6)::int % 7 <> 0`, [clinicId]);
+  await t.admin("insert into public.payment_allocations (clinic_id, patient_id, payment_id, invoice_id, amount_minor) select clinic_id, patient_id, id, id, amount_minor from public.payments where clinic_id = $1", [clinicId]);
+  await t.admin("insert into public.financial_transactions (clinic_id, patient_id, kind, amount_minor, invoice_id, actor_id) select clinic_id, patient_id, 'invoice_issued', total_minor, id, issued_by from public.invoices where clinic_id = $1", [clinicId]);
+  await t.admin("insert into public.financial_transactions (clinic_id, patient_id, kind, amount_minor, payment_id, actor_id) select clinic_id, patient_id, 'payment', -amount_minor, id, received_by from public.payments where clinic_id = $1", [clinicId]);
+}
+
 beforeAll(async () => {
   t = await TestDatabase.create();
   owner = await t.createUser("owner@example.test");
@@ -61,6 +77,7 @@ beforeAll(async () => {
   await t.admin("set session_replication_role = replica");
   await addPatients(clinic, PATIENTS, owner);
   await addAppointments(clinic, doctors, service, APPOINTMENTS, owner);
+  await addInvoices(clinic, doctor, INVOICES, owner);
   for (let n = 0; n < OTHER_CLINICS; n += 1) {
     const other = await t.createUser(`other${n}@example.test`);
     const otherClinic = await t.createClinic(other, `other-${n}`, true);
@@ -104,6 +121,8 @@ const fromToday = (days: number) => new Date(Math.floor(Date.now() / 86_400_000 
 const SEARCH = "select * from public.search_patients($1, $2, 'active', 20, $3)";
 const LIST = "from public.appointments a join public.patients p on p.clinic_id = a.clinic_id and p.id = a.patient_id where a.clinic_id = $1";
 
+const INVOICE_LIST = "select * from public.list_invoices($1, $2, $3, $4, null, 20, 0)";
+
 const QUERIES: [name: string, sql: string, params: () => unknown[]][] = [
   ["patients, first page", SEARCH, () => [clinic, "", 0]],
   ["patients, page 500", SEARCH, () => [clinic, "", 9_980]],
@@ -119,6 +138,14 @@ const QUERIES: [name: string, sql: string, params: () => unknown[]][] = [
   ["documents of a patient", "select id, count(*) over () from public.documents where clinic_id = $1 and patient_id = $2 and not archived order by created_at desc, id limit 20", () => [clinic, patient]],
   ["waiting room today", "select q.id, p.full_name from public.waiting_queue q join public.patients p on p.clinic_id = q.clinic_id and p.id = q.patient_id where q.clinic_id = $1 and q.service_date = current_date", () => [clinic]],
   ["free times, one week", "select * from public.get_open_slots($1, $2, $3, (current_date + 1), 7, null)", () => [clinic, doctor, service]],
+  ["invoices, first page", INVOICE_LIST, () => [clinic, "all", "", null]],
+  ["invoices, unpaid", INVOICE_LIST, () => [clinic, "unpaid", "", null]],
+  ["invoices, search by name", INVOICE_LIST, () => [clinic, "all", "ayesha malik", null]],
+  ["invoices of a patient", INVOICE_LIST, () => [clinic, "all", "", patient]],
+  ["payments, first page", "select * from public.list_payments($1, 20, 0)", () => [clinic]],
+  ["what a patient owes", "select public.get_patient_balance($1, $2)", () => [clinic, patient]],
+  ["collection report, today", "select public.collection_report($1, current_date, current_date)", () => [clinic]],
+  ["collection report, one month", "select public.collection_report($1, current_date - 30, current_date)", () => [clinic]],
   ["possible duplicates", "select * from public.find_duplicate_patients($1, 'Ayesha Malik', '+923000001234', null)", () => [clinic]],
 ];
 

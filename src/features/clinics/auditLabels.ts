@@ -45,6 +45,11 @@ const LABELS: Record<string, string> = {
   "medications.updated": "Medicine list changed",
   "prescription_templates.created": "Prescription set saved",
   "prescription_templates.updated": "Prescription set changed",
+  "invoice.issued": "Invoice issued",
+  "invoice.discounted": "Discount given on an invoice",
+  "invoice.voided": "Invoice cancelled",
+  "payment.recorded": "Payment recorded",
+  "refund.recorded": "Refund recorded",
   "platform.clinic_status_changed": "Clinic status changed by MediDesk",
   "platform.subscription_extended": "Subscription end date changed by MediDesk",
 };

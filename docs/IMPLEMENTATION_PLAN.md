@@ -61,6 +61,23 @@ Tested in PGlite and with component tests. The screens were used in a browser ag
 
 Decided by the owner: Q8 and Q9 (yes, logged and revocable), Q11 (a line to sign by hand). Q10 uses its default. Rules chosen while building, to be confirmed: only the treating doctor can sign or correct; signing completes the visit; a prescription needs a registration number; temperature is in °F.
 
+## Phase 5 status
+
+Tested in PGlite and with component tests. The screens were used in a browser against the real migrations in PGlite, with made-up data. **None of it has run against real Supabase.**
+
+| Item | State |
+|---|---|
+| Invoices from an appointment or a patient, drafts, discounts, issuing, cancelling | Built. Issued invoices reject changes even from the database owner |
+| Full and part payments, one payment for several invoices | Built. Sending the same payment twice records it once |
+| Two people taking a payment at the same moment | Built with row locks, but PGlite uses one connection, so **this phase's concurrency condition still needs a test on real PostgreSQL** |
+| Receipts, refunds, what a patient owes | Built. A test compares every balance with the journal |
+| Printing and PDF of invoices and receipts | Built. Checked in Edge on Windows only |
+| Collection report by day, method, person and doctor; money on the dashboard | Built |
+| JazzCash and Easypaisa | Recorded by hand. Nothing is checked with either company |
+| Due dates and overdue invoices, deposits and money paid in advance, closing the cash drawer | Not built |
+
+Decided by the owner: Q12 to Q14, and anyone who can create invoices may also give discounts and cancel unpaid invoices, with a reason. Rules chosen while building, to be confirmed: a service is charged at its fee, so charging less is a discount; a payment cannot be more than is owed; the reason for a discount is not printed; cancelled invoices are left out of the report.
+
 ## 1. State at planning time (2026-12-26)
 
 | Item | Finding |
@@ -110,9 +127,9 @@ Each has a default that applies if you approve the plan without changing it.
 
 | # | Question | Default |
 |---|---|---|
-| Q12 | Is tax charged on invoices, and at what rate? | Field supported, set to zero |
-| Q13 | Who approves refunds? | Owner only |
-| Q14 | Are JazzCash and Easypaisa recorded by hand or integrated? | Recorded by hand |
+| Q12 | Is tax charged on invoices, and at what rate? | **Decided:** no tax for now. The field exists and is always zero |
+| Q13 | Who approves refunds? | **Decided:** owner only |
+| Q14 | Are JazzCash and Easypaisa recorded by hand or integrated? | **Decided:** recorded by hand |
 | Q15 | How do patients prove identity when linking to the portal? | Clinic sends a one-time invitation |
 | Q16 | What are the plans, prices and limits? | None assumed; you must supply them |
 | Q17 | What are the workflows for labs and referrals? | Deferred until specified |
@@ -324,4 +341,4 @@ Test groups run in parallel where they share no state; database suites use separ
 
 ## 10. Next step
 
-Create a Supabase development project (see [SETUP.md](SETUP.md)), then test every screen from Phases 1 to 4 against it, including an upload and two people booking the same time at once. Have a doctor try a consultation and a printed prescription. Phase 5 needs answers to Q12 to Q14.
+Create a Supabase development project (see [SETUP.md](SETUP.md)), then test every screen from Phases 1 to 5 against it, including an upload, two people booking the same time at once, and two people taking payment for the same invoice at once. Have a doctor try a consultation and a printed prescription. Then the MVP gate.

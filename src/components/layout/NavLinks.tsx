@@ -1,6 +1,6 @@
 "use client";
 
-import { Armchair, Building2, ClipboardPen, Pill, CalendarCheck, CalendarDays, Clock, ContactRound, HandCoins, Eye, Hospital, LayoutDashboard, MapPin, ScrollText, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { Armchair, Banknote, Building2, ChartNoAxesColumn, ReceiptText, ClipboardPen, Pill, CalendarCheck, CalendarDays, Clock, ContactRound, HandCoins, Eye, Hospital, LayoutDashboard, MapPin, ScrollText, ShieldCheck, Stethoscope, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Tooltip } from "radix-ui";
@@ -20,6 +20,9 @@ const ICONS = {
   hours: Clock,
   patients: ContactRound,
   access: Eye,
+  invoices: ReceiptText,
+  payments: Banknote,
+  reports: ChartNoAxesColumn,
   staff: Users,
   roles: ShieldCheck,
   clinic: Building2,

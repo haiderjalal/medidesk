@@ -39,7 +39,7 @@ The draft schema supplied with the spec is the starting point. Section 2 lists w
 | 9 | `medications` is a drug catalogue, so a patient's *current* medications have nowhere to go | New `patient_medications` |
 | 10 | No structured medical history (chronic, surgical, family) | New `patient_medical_history` |
 | 11 | No doctor registration number, qualification or signature for prescriptions | New `doctor_profiles` |
-| 12 | Invoices are not linked to a visit or doctor, so revenue by doctor is impossible | `invoices.appointment_id`, `consultation_id`; `invoice_items.doctor_id` |
+| 12 | Invoices are not linked to a visit or doctor, so revenue by doctor is impossible | `invoices.appointment_id`; one doctor per invoice, `invoices.doctor_id` |
 | 13 | Status history does not record rescheduling | Old and new times added |
 | 14 | Leave requires a doctor, so clinic holidays need one row per doctor | `availability_exceptions.doctor_id` nullable: null means the whole clinic |
 | 15 | No invitations, though staff join by invitation | New `clinic_invitations` |
@@ -156,7 +156,7 @@ Each is `security definer` with an empty `search_path`, takes the caller from `a
 | `sign_clinical_note`, `amend_clinical_note` | Author check, version snapshot, freeze, audit. Signing completes the visit |
 | `create_prescription`, `sign_prescription`, `void_prescription`, `discard_prescription` | Doctor check, registration number required, allergy reason required on a match, number, freeze, audit. Voiding can open a corrected draft |
 | `save_prescription_set` | Saves a set under a name that is not in use |
-| `issue_invoice`, `void_invoice` | Totals, number, ledger, audit |
+| `save_invoice`, `discard_invoice`, `void_invoice` | Draft, then totals, number, ledger and audit on issue |
 | `record_payment` | Locks invoices, payment, allocations, ledger, audit |
 | `record_refund` | Limits to refundable amount, negative allocations, ledger, audit |
 | `claim_notifications` | Claims due rows with `SKIP LOCKED` (job runner only) |
@@ -175,7 +175,7 @@ A doctor is open during: weekly hours, minus clinic holidays, plus extra hours, 
 balance = total_minor - sum(payment_allocations.amount_minor)
 ```
 
-Payment allocations are positive, and refund allocations are negative with a `refund_id`. Paid, partially paid and overdue are derived in a `security_invoker` view, so RLS still applies.
+Payment allocations are positive, and refund allocations are negative with a `refund_id`. Paid and partly paid are worked out from these when invoices are read, through `list_invoices` and `open_invoice`, which check the permission. There is no overdue state yet.
 
 ## 5. Table catalogue
 
@@ -255,8 +255,8 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 
 | Table | Purpose and key rules | Access | Phase |
 |---|---|---|---|
-| `invoices` | As drafted, plus visit links, `due_at`, `voided_at`, reason. Status: draft, issued, voided. `total = subtotal - discount + tax`, all >= 0 | `invoices.*`, F | 5 |
-| `invoice_items` | As drafted, plus `doctor_id`. Frozen on issue | with parent | 5 |
+| `invoices` | Patient, optional `appointment_id` and `doctor_id`, amounts, reasons, and the clinic and patient as printed. Status: draft, issued, voided, discarded. Numbered on issue, so numbers have no gaps. `total = subtotal - discount + tax`, all >= 0 | functions only, F | 5 |
+| `invoice_items` | Description, quantity, price and optional `service_id`. A service is charged at its fee. Frozen on issue | functions only, F | 5 |
 | `payments` | As drafted. Amount > 0. Methods: cash, bank_transfer, card, jazzcash, easypaisa, other | A, F | 5 |
 | `payment_allocations` | Signed amount: positive without `refund_id`, negative with | A, F | 5 |
 | `refunds` | As drafted, plus method and time. Total never exceeds the payment | A, F | 5 |

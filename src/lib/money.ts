@@ -13,6 +13,7 @@ export function toMoneyInput(minor: number): string {
 }
 
 export function formatMoney(minor: number): string {
+  if (minor < 0) return `-${formatMoney(-minor)}`;
   const [rupees, paisa] = toMoneyInput(minor).split(".");
   return `Rs ${Number(rupees).toLocaleString("en-US")}${paisa ? `.${paisa}` : ""}`;
 }

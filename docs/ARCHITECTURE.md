@@ -191,7 +191,7 @@ Effective permissions = role permissions + member grants - member denials. Deny 
 | prescriptions.read | yes | yes | | |
 | prescriptions.create / sign | \* | yes | | |
 | documents.read (clinical) | yes | yes | | |
-| invoices.read | yes | yes | yes | yes |
+| invoices.read | yes | | yes | yes |
 | invoices.create | yes | | yes | yes |
 | payments.record | yes | | yes | yes |
 | refunds.approve | yes | | | |
@@ -260,6 +260,9 @@ The database compares the words of each medicine with the patient's active aller
 - Issued invoices are immutable. Mistakes are voided and reissued.
 - A payment and its allocations commit together, with invoice rows locked so concurrent payments cannot over-allocate.
 - A refund is a new transaction that adds negative allocations. Balances are computed, never stored.
+- Billing tables have no grants. Every read and write goes through a database function that checks the permission first.
+- The browser chooses the ID of an invoice, payment or refund and keeps it while the form is open, so a repeated request is recorded once.
+- Invoices are searched by a server action, so patients' names never appear in addresses or browser history.
 
 ### Notifications
 

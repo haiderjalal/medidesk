@@ -1,4 +1,4 @@
-import { Armchair, CalendarClock, CalendarDays, History, MailOpen, MapPin, Stethoscope, Users } from "lucide-react";
+import { Armchair, Banknote, CalendarClock, CalendarDays, History, MailOpen, MapPin, ReceiptText, Stethoscope, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { AppointmentRow } from "@/features/appointments/components/AppointmentRow";
 import { listAppointments, listQueue } from "@/features/appointments/repositories/appointment.repository";
 import { getFullName } from "@/features/authentication/repositories/profile.repository";
+import { getCollectionReport } from "@/features/billing/repositories/billing.repository";
 import { ActivityTimeline } from "@/features/clinics/components/ActivityTimeline";
 import { DashboardWelcome } from "@/features/clinics/components/DashboardWelcome";
 import { SetupChecklist, type SetupStep } from "@/features/clinics/components/SetupChecklist";
@@ -22,6 +23,7 @@ import { getPeopleNames } from "@/features/staff/repositories/people.repository"
 import { requirePageClinic, requirePageUser } from "@/lib/auth/guards";
 import { addDays, startOfDay } from "@/lib/dates/calendar";
 import { formatDate, getDaysLeft, getToday } from "@/lib/dates/format";
+import { formatMoney } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -34,7 +36,7 @@ export default async function DashboardPage(): Promise<ReactElement> {
   const canManageClinic = clinic.permissions.has("clinic.settings.manage");
   const canSeeAppointments = clinic.permissions.has("appointments.read");
   const today = getToday(clinic.timezone);
-  const [fullName, subscription, profile, locations, allSpecialties, specialtyIds, members, invitations, roles, activity, todaysAppointments, queue, peopleNames, services] = await Promise.all([
+  const [fullName, subscription, profile, locations, allSpecialties, specialtyIds, members, invitations, roles, activity, todaysAppointments, queue, peopleNames, services, money] = await Promise.all([
     getFullName(user.id),
     getSubscription(clinic.id),
     getClinicProfile(clinic.id),
@@ -49,6 +51,7 @@ export default async function DashboardPage(): Promise<ReactElement> {
     canSeeAppointments ? listQueue(clinic.id, today) : [],
     getPeopleNames(clinic.id),
     listServices(clinic.id),
+    clinic.permissions.has("reports.read") ? getCollectionReport(clinic.id, today, today) : null,
   ]);
   const specialties = allSpecialties.filter(({ id }) => specialtyIds.includes(id)).map(({ name }) => name);
   const openLocations = locations.filter(({ active }) => active).length;
@@ -68,11 +71,17 @@ export default async function DashboardPage(): Promise<ReactElement> {
   return (
     <>
       <DashboardWelcome fullName={fullName} isDoctor={clinic.isDoctor} timezone={clinic.timezone} canInvite={canManageStaff && clinic.isWritable} canManageClinic={canManageClinic} />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:auto-cols-fr xl:grid-flow-col xl:grid-cols-none">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {canSeeAppointments ? (
           <>
             <StatCard label="Today" value={booked.length} detail={booked.length === 1 ? "Appointment" : "Appointments"} icon={CalendarDays} accent="#4F9CF9" href="/app/appointments" />
             <StatCard label="Waiting now" value={waiting} detail="In the waiting room" icon={Armchair} accent="#9277E8" href="/app/waiting-room" />
+          </>
+        ) : null}
+        {money ? (
+          <>
+            <StatCard label="Received today" value={formatMoney(money.received_minor - money.refunded_minor)} detail="After refunds" icon={Banknote} accent="#16A085" href="/app/reports" />
+            <StatCard label="Still owed" value={formatMoney(money.outstanding_minor)} detail="By all patients" icon={ReceiptText} accent="#F0A33A" href="/app/billing/invoices?show=unpaid" />
           </>
         ) : null}
         {canManageStaff ? (
