@@ -25,10 +25,11 @@ const patientSchema = z.object({
   city: z.string().nullable(),
   status,
   created_at: z.string(),
+  wants_emails: z.boolean(),
 });
 export type Patient = z.infer<typeof patientSchema>;
 
-const summarySchema = patientSchema.omit({ email: true, address: true, created_at: true });
+const summarySchema = patientSchema.omit({ email: true, address: true, created_at: true, wants_emails: true });
 export type PatientSummary = z.infer<typeof summarySchema>;
 
 const duplicateSchema = z.object({
@@ -87,7 +88,7 @@ export const getPatient = cache(async (clinicId: string, patientId: string): Pro
   if (!z.uuid().safeParse(patientId).success) return null;
   const { data, error } = await (await createUserClient())
     .from("patients")
-    .select("id, patient_number, full_name, gender, date_of_birth, dob_is_estimated, phone_e164, email, address, city, status, created_at")
+    .select("id, patient_number, full_name, gender, date_of_birth, dob_is_estimated, phone_e164, email, address, city, status, created_at, wants_emails")
     .eq("clinic_id", clinicId).eq("id", patientId).maybeSingle();
   if (error) throw fromDatabaseError(error);
   return data ? patientSchema.parse(data) : null;
@@ -101,7 +102,7 @@ export async function getPatientWith<T>(clinicId: string, patientId: string, loa
   return patient ? { patient, records: await records } : null;
 }
 
-export async function findDuplicates(input: RegisterPatientInput): Promise<DuplicateCandidate[]> {
+export async function findDuplicates(input: Pick<RegisterPatientInput, "clinicId" | "fullName" | "phone" | "cnic">): Promise<DuplicateCandidate[]> {
   const { data, error } = await (await createUserClient()).rpc("find_duplicate_patients", {
     p_clinic_id: input.clinicId,
     p_full_name: input.fullName,

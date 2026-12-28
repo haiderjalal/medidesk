@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { addWalkIn, changeAppointmentStatus, listOpenSlots, rescheduleAppointment, updateQueueEntry } from "@/features/appointments/repositories/appointment.repository";
 import { bookAppointmentSchema, changeStatusSchema, openSlotsSchema, queueStatusSchema, rescheduleSchema, walkInSchema } from "@/features/appointments/schemas/appointmentSchemas";
 import { createBooking, type BookingResult } from "@/features/appointments/services/booking.service";
+import { sendQueuedEmailsSoon } from "@/features/notifications/services/dispatch.service";
 import { runAction } from "@/lib/actions";
 import { requirePermission } from "@/lib/auth/guards";
 import { enforceUserLimit } from "@/lib/security/userLimits";
@@ -25,6 +26,7 @@ export async function bookAppointmentAction(input: unknown): Promise<ActionResul
     const { userId } = await requirePermission(data.clinicId, "appointments.create");
     await enforceUserLimit("book_appointment", userId);
     const result = await createBooking(data);
+    sendQueuedEmailsSoon();
     refreshSchedules();
     return result;
   });
@@ -34,6 +36,7 @@ export async function rescheduleAppointmentAction(input: unknown): Promise<Actio
   return runAction("reschedule_appointment", rescheduleSchema, input, async ({ clinicId, appointmentId, startsAt, reason }) => {
     await requirePermission(clinicId, "appointments.update");
     await rescheduleAppointment(clinicId, appointmentId, startsAt, reason);
+    sendQueuedEmailsSoon();
     refreshSchedules();
     return undefined;
   });
@@ -43,6 +46,7 @@ export async function changeAppointmentStatusAction(input: unknown): Promise<Act
   return runAction("change_appointment_status", changeStatusSchema, input, async ({ clinicId, appointmentId, status, reason }) => {
     await requirePermission(clinicId, "appointments.update");
     await changeAppointmentStatus(clinicId, appointmentId, status, reason);
+    sendQueuedEmailsSoon();
     refreshSchedules();
     return undefined;
   });

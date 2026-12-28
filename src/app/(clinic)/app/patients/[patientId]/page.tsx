@@ -1,4 +1,4 @@
-import { CalendarDays, FileSignature, IdCard, Phone, Settings2, UserRound } from "lucide-react";
+import { CalendarDays, FileSignature, HeartPulse, IdCard, Phone, Settings2, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PatientAppointmentList } from "@/features/appointments/components/PatientAppointmentList";
 import { listPatientAppointments } from "@/features/appointments/repositories/appointment.repository";
+import { EmailSwitch } from "@/features/notifications/components/EmailSwitch";
 import { ConsentForm } from "@/features/patients/components/ConsentForm";
 import { ConsentList } from "@/features/patients/components/ConsentList";
 import { ContactForm } from "@/features/patients/components/ContactForm";
@@ -20,6 +21,8 @@ import { PatientStatusActions } from "@/features/patients/components/PatientStat
 import { RemoveItemButton } from "@/features/patients/components/RemoveItemButton";
 import { IDENTIFIER_LABELS } from "@/features/patients/labels";
 import { getPatientWith, listConsents, listContacts, listIdentifiers } from "@/features/patients/repositories/patient.repository";
+import { PortalAccessPanel } from "@/features/portal/components/PortalAccessPanel";
+import { getPortalAccess } from "@/features/portal/repositories/portalAccess.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic } from "@/lib/auth/guards";
 import { formatCalendarDate, formatDate } from "@/lib/dates/format";
@@ -41,9 +44,10 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
     listConsents(clinic.id, patientId, LATEST),
     getPeopleNames(clinic.id),
     canSeeAppointments ? listPatientAppointments(clinic.id, patientId, LATEST) : { items: [], total: 0 },
+    getPortalAccess(clinic.id, patientId),
   ]));
   if (!found) notFound();
-  const { patient, records: [contacts, identifiers, consents, names, appointments] } = found;
+  const { patient, records: [contacts, identifiers, consents, names, appointments, portalAccess] } = found;
   const canEdit = clinic.permissions.has("patients.update");
   const reference = { clinicId: clinic.id, patientId: patient.id };
   const linkToRest = (total: number, tab: string) => (total > LATEST.pageSize ? <Link className="link mt-3 inline-block py-1" href={`/app/patients/${patient.id}/${tab}`}>See all {total}</Link> : null);
@@ -65,6 +69,7 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
             </div>
           ))}
         </dl>
+        {canEdit && patient.email ? <div className="mt-5 border-t border-line pt-5"><EmailSwitch target={{ kind: "patient", ...reference }} isOn={patient.wants_emails} /></div> : null}
       </Card>
 
       {canSeeAppointments ? (
@@ -124,6 +129,10 @@ export default async function PatientPage({ params }: { params: Promise<{ patien
           {linkToRest(consents.total, "consent")}
           {canEdit ? <Disclosure label="Record consent"><ConsentForm {...reference} /></Disclosure> : null}
         </div>
+      </Card>
+
+      <Card title="Patient portal" description="Patients see their appointments, and only the records you share." icon={HeartPulse} accent="var(--color-teal)">
+        <PortalAccessPanel {...reference} timezone={clinic.timezone} access={portalAccess} canInvite={canEdit && patient.status === "active"} canRemove={canEdit || !clinic.isWritable} />
       </Card>
 
       {canEdit ? (

@@ -217,7 +217,7 @@ These run as PostgreSQL functions, because each needs one atomic transaction and
 1. The action validates input and permission.
 2. `book_appointment()` rechecks permission, doctor-service assignment, working hours, breaks, leave and holidays.
 3. It inserts the appointment. An **exclusion constraint** rejects any overlap, so when two requests race, exactly one wins.
-4. It writes history and an audit event in the same transaction. The outbox notification joins in Phase 6, because nothing sends messages yet and a stored backlog would go out late.
+4. It writes history and an audit event in the same transaction. A trigger on the history adds the patient's email to the outbox, if the clinic sends them.
 5. The loser receives `SLOT_UNAVAILABLE` and refreshed slots.
 
 Allowed status changes:
@@ -268,6 +268,25 @@ The database compares the words of each medicine with the patient's active aller
 
 A transactional outbox: business transactions insert a `notifications` row, and a scheduled job claims due rows with `FOR UPDATE SKIP LOCKED`, sends, and retries with backoff up to a limit. Idempotency keys prevent duplicates. Messages contain the clinic, time and a link, and never a diagnosis, service name or doctor specialty.
 
+- The outbox is filled only while the clinic has emails turned on, so nothing old goes out later. A message about a time that has since changed is dropped when it is claimed.
+- Actions that change an appointment send what is due after their answer (`after()`). `GET /api/cron/notifications` runs once a day, queues tomorrow's reminders and retries the rest. Vercel's free plan allows no more than daily jobs.
+- Resend is called with `fetch`. The message's ID is the idempotency key. A wrong key or used-up limit stops the batch, so the other messages keep their attempts.
+
+### Patient portal
+
+- Staff create a one-time link; only its hash is stored. The patient signs in, then gives the birth date or phone the clinic has on file.
+- Patients have no table access. Every read is a function that starts from `private.require_portal`, returns only records staff have shared, and is logged with `via_portal`.
+
+### Public pages and online booking
+
+- `anon` has no database access. The server calls three functions for visitors with the secret key, from one named module, with limits per address and phone.
+- A request holds its time. Staff match it to a patient, or register one, when they confirm. Appointments and requests for a doctor take the same lock, so they cannot overlap.
+
+### Intake forms
+
+- Changing a form adds a version; forms already sent keep their questions. Submitted answers cannot change.
+- Reading answers needs `consultations.read` and is logged. A clinician decides what to add to the record.
+
 ## 9. Files
 
 - One private bucket, with paths `{clinic_id}/{patient_id}/{document_id}`. Original file names live only in the database.
@@ -279,7 +298,7 @@ A transactional outbox: business transactions insert a `notifications` row, and 
 ## 10. Caching and rendering
 
 - Clinic, portal and platform pages render dynamically. **Patient data never enters a shared cache.**
-- Only public clinic pages are cached, and they are revalidated when the clinic edits its profile.
+- Public clinic pages are not cached either, so a clinic that hides its page disappears at once.
 - `src/lib/sharedCache.ts` keeps two reference lists for an hour: medical specialties and permission names. They are the same for every signed-in user. Nothing that belongs to a clinic, patient or account may use it.
 - Each clinic area has a `loading.tsx` with the outline of its page. The waiting room shows steps before the server confirms them. Bookings, clinical records and money always wait.
 - **Pages run next to the database.** `vercel.json` runs them in Seoul (`icn1`), where the Supabase project is (`ap-northeast-2`). If the database moves, change both together: each trip between regions is paid several times per page.
@@ -356,3 +375,5 @@ No FHIR server is planned for the MVP. The schema keeps the mapping possible thr
 | D16 | Browser printing for prescriptions, including "Save as PDF" | A PDF library | The browser shapes Urdu correctly and nothing is stored or added. Fonts depend on the computer, and Urdu prints in a plain style rather than Nastaliq |
 | D17 | Notes and prescriptions readable only through logging functions | Tables with RLS and logging in the app | Reads cannot skip the log. New columns must be added to a function before a screen can show them |
 | D18 | `proxy.ts` checks the token's signature without a network call | Ask Supabase Auth twice per page | One trip less on every request. Pages and actions still ask Supabase Auth, and the database checks that the session exists, so an ended session is still refused |
+| D19 | Emails through Resend's HTTP API | Its SDK, SMTP | One small call, no dependency |
+| D20 | Visitors are served by the server with the secret key | Grants to `anon` | The limits cannot be skipped by calling the Data API |

@@ -19,9 +19,11 @@ interface PatientFormProps {
   /** Set when editing. Registration also checks for duplicates and takes a CNIC. */
   patientId?: string;
   values: RegisterPatientInput;
+  /** The online request this person sent. Registering goes back to it. */
+  bookingRequestId?: string;
 }
 
-export function PatientForm({ patientId, values }: PatientFormProps): ReactElement {
+export function PatientForm({ patientId, values, bookingRequestId }: PatientFormProps): ReactElement {
   const router = useRouter();
   const [candidates, setCandidates] = useState<DuplicateCandidate[]>([]);
   const { form, submit, isPending, formError } = useActionForm({
@@ -34,7 +36,8 @@ export function PatientForm({ patientId, values }: PatientFormProps): ReactEleme
         setCandidates(result.candidates);
         return;
       }
-      router.push(`/app/patients/${result ? result.patientId : patientId}`);
+      if (result && bookingRequestId) router.push(`/app/booking-requests/${bookingRequestId}?patient=${result.patientId}`);
+      else router.push(`/app/patients/${result ? result.patientId : patientId}`);
     },
   });
   const { errors } = form.formState;

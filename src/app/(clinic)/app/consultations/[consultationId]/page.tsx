@@ -21,6 +21,9 @@ import { listPatientVisits, openConsultation } from "@/features/consultations/re
 import { GENDER_LABELS } from "@/features/patients/labels";
 import { openMedicalBackground } from "@/features/patients/repositories/medical.repository";
 import { getPatient } from "@/features/patients/repositories/patient.repository";
+import { listIntakeResponses } from "@/features/intake/repositories/intake.repository";
+import { ShareButton } from "@/features/portal/components/ShareButton";
+import { listSharedRecords } from "@/features/portal/repositories/portalAccess.repository";
 import { NewPrescriptionButton } from "@/features/prescriptions/components/NewPrescriptionButton";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic, requirePageUser } from "@/lib/auth/guards";
@@ -35,11 +38,13 @@ export default async function ConsultationPage({ params }: { params: Promise<{ c
   if (!clinic.permissions.has("consultations.read") || !clinic.permissions.has("patients.read")) return <NoAccess />;
   const consultation = await openConsultation(clinic.id, (await params).consultationId);
   if (!consultation) notFound();
-  const [patient, background, visits, names] = await Promise.all([
+  const [patient, background, visits, names, shared, forms] = await Promise.all([
     getPatient(clinic.id, consultation.patient_id),
     openMedicalBackground(clinic.id, consultation.patient_id),
     listPatientVisits(clinic.id, consultation.patient_id, LATEST_VISITS, consultation.id),
     getPeopleNames(clinic.id),
+    listSharedRecords(clinic.id, consultation.patient_id, "consultation"),
+    listIntakeResponses(clinic.id, consultation.patient_id),
   ]);
   if (!patient) notFound();
   const isMine = consultation.doctor_id === user.id && clinic.isDoctor;
@@ -89,6 +94,12 @@ export default async function ConsultationPage({ params }: { params: Promise<{ c
               <div className="space-y-5">
                 {latest?.reason ? <Notice tone="warning">Reason for the correction: {latest.reason}</Notice> : null}
                 <NoteView content={latest?.content ?? consultation.draft} />
+                {latest ? (
+                  <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+                    <ShareButton clinicId={clinic.id} kind="consultation" recordId={consultation.id} name="this note" isShared={shared.has(consultation.id)} canShare={clinic.isWritable} />
+                    {shared.has(consultation.id) ? <StatusBadge tone="success" label="Shared with patient" /> : null}
+                  </div>
+                ) : null}
               </div>
             </Card>
             {latest && isMine && clinic.permissions.has("consultations.sign") ? <AmendNoteForm key={latest.version} clinicId={clinic.id} consultationId={consultation.id} version={latest.version} content={latest.content} /> : null}
@@ -111,6 +122,7 @@ export default async function ConsultationPage({ params }: { params: Promise<{ c
           </div>
         )}
         <aside aria-label="About the patient" className="space-y-6">
+          {forms.some(({ status }) => status === "submitted") ? <Notice tone="warning">The patient answered an intake form. <Link className="link" href={`/app/patients/${patient.id}/forms`}>Open forms</Link></Notice> : null}
           <PatientContext patientId={patient.id} background={background} />
           <Card title="Earlier visits" icon={History} accent="var(--color-electric)">
             <VisitList visits={visits.items} names={names} timezone={clinic.timezone} />

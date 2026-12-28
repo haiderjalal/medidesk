@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactElement } from "react";
+import { useCallback, useState, type ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { SelectField, TextField } from "@/components/ui/field";
-import { bookAppointmentAction } from "@/features/appointments/actions/appointment.actions";
+import { bookAppointmentAction, listOpenSlotsAction } from "@/features/appointments/actions/appointment.actions";
 import { SlotPicker } from "@/features/appointments/components/SlotPicker";
 import type { BookingResult } from "@/features/appointments/services/booking.service";
 import { PatientPicker, type PickedPatient } from "@/features/patients/components/PatientPicker";
@@ -48,6 +48,7 @@ export function BookingForm({ clinicId, timezone, today, doctors, initialPatient
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [series, setSeries] = useState<Extract<BookingResult, { kind: "series" }>["occurrences"] | null>(null);
+  const loadSlots = useCallback((slots: { doctorId: string; serviceId: string; from: string }) => listOpenSlotsAction({ clinicId, ...slots, ignoreAppointmentId: null }), [clinicId]);
   const doctor = doctors.find(({ id }) => id === doctorId);
   const count = Number(occurrences);
   const isRepeatValid = everyWeeks === "0" || (Number.isInteger(count) && count >= 2 && count <= 26);
@@ -108,7 +109,7 @@ export function BookingForm({ clinicId, timezone, today, doctors, initialPatient
           {doctor?.services.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </SelectField>
       </div>
-      <SlotPicker clinicId={clinicId} doctorId={doctorId} serviceId={serviceId} timezone={timezone} today={today} initialDay={initialDay} version={version} value={startsAt} onChange={setStartsAt} />
+      <SlotPicker loadSlots={loadSlots} doctorId={doctorId} serviceId={serviceId} timezone={timezone} today={today} initialDay={initialDay} version={version} value={startsAt} onChange={setStartsAt} />
       <div className="grid gap-4 sm:grid-cols-3">
         <SelectField label="Repeat" value={everyWeeks} onChange={(event) => setEveryWeeks(event.target.value)}>
           {REPEAT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}

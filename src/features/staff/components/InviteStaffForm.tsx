@@ -2,6 +2,7 @@
 
 import { useState, type ReactElement } from "react";
 
+import { CopyLink } from "@/components/shared/CopyLink";
 import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
 import { SelectField, TextField } from "@/components/ui/field";
@@ -16,27 +17,16 @@ interface InviteStaffFormProps {
 
 export function InviteStaffForm({ clinicId, roles }: InviteStaffFormProps): ReactElement {
   const [link, setLink] = useState<string | null>(null);
-  const [isCopied, setIsCopied] = useState(false);
   const { form, submit, isPending, formError } = useActionForm({
     schema: inviteSchema,
     defaultValues: { clinicId, email: "", roleId: "" },
     action: inviteStaffAction,
     onSuccess: (data) => {
       setLink(data.link);
-      setIsCopied(false);
       form.reset();
     },
   });
   const { errors } = form.formState;
-  const copy = async (value: string): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setIsCopied(true);
-    } catch {
-      // Clipboard access can be refused. The link stays visible to copy by hand.
-      setIsCopied(false);
-    }
-  };
   return (
     <div className="space-y-4">
       <form method="post" onSubmit={submit} noValidate className="grid items-start gap-4 sm:grid-cols-[1fr_14rem_auto]">
@@ -51,8 +41,7 @@ export function InviteStaffForm({ clinicId, roles }: InviteStaffFormProps): Reac
       {link ? (
         <Notice tone="success">
           <p>Send this link to them yourself. It is shown only once, works for 7 days, and only for that email address.</p>
-          <p className="mt-2 font-mono text-xs break-all select-all">{link}</p>
-          <Button variant="outline" className="mt-3" onClick={() => copy(link)}>{isCopied ? "Copied" : "Copy link"}</Button>
+          <CopyLink link={link} />
         </Notice>
       ) : null}
     </div>

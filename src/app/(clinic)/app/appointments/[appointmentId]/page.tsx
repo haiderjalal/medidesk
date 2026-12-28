@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, ClipboardPen, History, ListChecks, ReceiptText } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardPen, History, ListChecks, Mail, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,6 +19,8 @@ import { InvoiceList } from "@/features/billing/components/InvoiceList";
 import { listInvoices } from "@/features/billing/repositories/billing.repository";
 import { StartConsultationButton } from "@/features/consultations/components/StartConsultationButton";
 import { listLocations } from "@/features/clinics/repositories/setup.repository";
+import { NotificationList } from "@/features/notifications/components/NotificationList";
+import { listNotifications } from "@/features/notifications/repositories/notification.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic, requirePageUser } from "@/lib/auth/guards";
 import { formatDay, formatTime, getLocalParts } from "@/lib/dates/calendar";
@@ -28,6 +30,7 @@ import { formatPhone } from "@/lib/phone";
 export const metadata: Metadata = { title: "Appointment" };
 
 const MAX_INVOICES = 20;
+const MAX_EMAILS = 20;
 
 function describeChange(entry: AppointmentHistoryEntry, timezone: string): string {
   if (!entry.old_status) return `Booked for ${formatDateTime(entry.new_starts_at, timezone)}`;
@@ -39,12 +42,14 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ap
   const [user, clinic] = await Promise.all([requirePageUser(), requirePageClinic()]);
   if (!clinic.permissions.has("appointments.read")) return <NoAccess />;
   const { appointmentId } = await params;
-  const canSeeInvoices = clinic.permissions.has("invoices.read") && z.uuid().safeParse(appointmentId).success;
-  const [found, names, locations, invoices] = await Promise.all([
+  const isId = z.uuid().safeParse(appointmentId).success;
+  const canSeeInvoices = clinic.permissions.has("invoices.read") && isId;
+  const [found, names, locations, invoices, emails] = await Promise.all([
     getAppointment(clinic.id, appointmentId),
     getPeopleNames(clinic.id),
     listLocations(clinic.id),
     canSeeInvoices ? listInvoices(clinic.id, { appointmentId }, { page: 1, pageSize: MAX_INVOICES }) : null,
+    isId ? listNotifications(clinic.id, { page: 1, pageSize: MAX_EMAILS }, appointmentId) : null,
   ]);
   if (!found) notFound();
   const { appointment, history } = found;
@@ -95,17 +100,20 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ap
             </Card>
           ) : null}
         </div>
+        <div className="space-y-6">
+        {emails && emails.items.length > 0 ? <Card title="Emails to the patient" icon={Mail} accent="var(--color-teal)"><NotificationList notifications={emails.items} timezone={clinic.timezone} /></Card> : null}
         <Card title="History" icon={History} accent="var(--color-lavender)">
           <ol className="divide-y divide-line">
             {history.map((entry) => (
               <li key={entry.id} className="py-3 first:pt-0">
                 <p className="font-medium">{describeChange(entry, clinic.timezone)}</p>
                 {entry.reason ? <p className="break-words">{entry.reason}</p> : null}
-                <p className="text-xs text-muted">{names.get(entry.actor_id) ?? "Former member"}, {formatDateTime(entry.created_at, clinic.timezone)}</p>
+                <p className="text-xs text-muted">{names.get(entry.actor_id) ?? (entry.new_status === "pending" && !entry.old_status ? "Patient portal" : "Former member")}, {formatDateTime(entry.created_at, clinic.timezone)}</p>
               </li>
             ))}
           </ol>
         </Card>
+        </div>
       </div>
     </>
   );
