@@ -1,18 +1,22 @@
-import { CalendarCheck, CalendarClock, ClipboardPen, History, ListChecks } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardPen, History, ListChecks, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactElement } from "react";
+import { z } from "zod";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NoAccess } from "@/components/shared/StateMessage";
 import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Disclosure } from "@/components/ui/disclosure";
 import { RescheduleForm } from "@/features/appointments/components/RescheduleForm";
 import { StatusActions } from "@/features/appointments/components/StatusActions";
 import { getAppointment, type AppointmentHistoryEntry } from "@/features/appointments/repositories/appointment.repository";
 import { getNextStatuses, STATUS_BADGES } from "@/features/appointments/status";
+import { InvoiceList } from "@/features/billing/components/InvoiceList";
+import { listInvoices } from "@/features/billing/repositories/billing.repository";
 import { StartConsultationButton } from "@/features/consultations/components/StartConsultationButton";
 import { listLocations } from "@/features/clinics/repositories/setup.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
@@ -23,6 +27,8 @@ import { formatPhone } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "Appointment" };
 
+const MAX_INVOICES = 20;
+
 function describeChange(entry: AppointmentHistoryEntry, timezone: string): string {
   if (!entry.old_status) return `Booked for ${formatDateTime(entry.new_starts_at, timezone)}`;
   if (entry.old_starts_at && entry.old_starts_at !== entry.new_starts_at) return `Moved from ${formatDateTime(entry.old_starts_at, timezone)} to ${formatDateTime(entry.new_starts_at, timezone)}`;
@@ -32,10 +38,13 @@ function describeChange(entry: AppointmentHistoryEntry, timezone: string): strin
 export default async function AppointmentPage({ params }: { params: Promise<{ appointmentId: string }> }): Promise<ReactElement> {
   const [user, clinic] = await Promise.all([requirePageUser(), requirePageClinic()]);
   if (!clinic.permissions.has("appointments.read")) return <NoAccess />;
-  const [found, names, locations] = await Promise.all([
-    getAppointment(clinic.id, (await params).appointmentId),
+  const { appointmentId } = await params;
+  const canSeeInvoices = clinic.permissions.has("invoices.read") && z.uuid().safeParse(appointmentId).success;
+  const [found, names, locations, invoices] = await Promise.all([
+    getAppointment(clinic.id, appointmentId),
     getPeopleNames(clinic.id),
     listLocations(clinic.id),
+    canSeeInvoices ? listInvoices(clinic.id, { appointmentId }, { page: 1, pageSize: MAX_INVOICES }) : null,
   ]);
   if (!found) notFound();
   const { appointment, history } = found;
@@ -45,6 +54,7 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ap
   const canUpdate = clinic.permissions.has("appointments.update");
   const next = canUpdate ? getNextStatuses({ status: appointment.status, startsAt: appointment.starts_at }, day === today) : [];
   const canConsult = clinic.isDoctor && appointment.doctor_id === user.id && clinic.permissions.has("consultations.create") && (appointment.status === "checked_in" || appointment.status === "in_progress");
+  const canInvoice = clinic.permissions.has("invoices.create") && clinic.permissions.has("patients.read") && appointment.status !== "cancelled" && appointment.status !== "no_show";
   const canMove = canUpdate && (appointment.status === "pending" || appointment.status === "confirmed");
   const details: [label: string, value: string | null | undefined][] = [
     ["Doctor", names.get(appointment.doctor_id) ?? "Former doctor"],
@@ -71,6 +81,11 @@ export default async function AppointmentPage({ params }: { params: Promise<{ ap
             </dl>
           </Card>
           {canConsult && patient ? <Card title="Consultation" description="Write the note and prescription for this visit." icon={ClipboardPen} accent="var(--color-coral)" action={<StartConsultationButton clinicId={clinic.id} patientId={patient.id} appointmentId={appointment.id} />} /> : null}
+          {invoices && (canInvoice || invoices.items.length > 0) ? (
+            <Card title="Invoice" icon={ReceiptText} accent="var(--color-electric)" action={canInvoice ? <Button asChild variant="outline"><Link href={`/app/billing/invoices/new?appointment=${appointment.id}`}>{invoices.items.length > 0 ? "Create another" : "Create invoice"}</Link></Button> : null}>
+              {invoices.items.length > 0 ? <InvoiceList invoices={invoices.items} timezone={clinic.timezone} /> : <p className="text-muted">Nothing charged for this visit yet.</p>}
+            </Card>
+          ) : null}
           {next.length > 0 ? <Card title="Next step" icon={ListChecks} accent="var(--color-teal)"><StatusActions clinicId={clinic.id} appointmentId={appointment.id} next={next} /></Card> : null}
           {canMove ? (
             <Card title="Move to another time" icon={CalendarClock} accent="var(--color-amber)">

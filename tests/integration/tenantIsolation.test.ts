@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { TestDatabase } from "../support/database";
@@ -11,8 +13,11 @@ const TENANT_TABLES = [
   "appointments", "appointment_status_history", "waiting_queue",
   "consultations", "medications", "prescription_templates",
 ];
-/** Readable only through functions that record who looked. */
-const SEALED_TABLES = ["clinical_notes", "clinical_note_versions", "vitals", "diagnoses", "prescriptions", "prescription_items"];
+/** Reached only through functions: medical ones record who looked, and money is never written directly. */
+const SEALED_TABLES = [
+  "invoices", "invoice_items", "payments", "refunds", "payment_allocations", "financial_transactions",
+  "clinical_notes", "clinical_note_versions", "vitals", "diagnoses", "prescriptions", "prescription_items",
+];
 
 let t: TestDatabase;
 let ownerA: string, ownerB: string, both: string, outsider: string, admin: string;
@@ -54,6 +59,11 @@ beforeAll(async () => {
     await t.as(owner, "select public.save_prescription_draft($1, $2, 1, '', $3)", [clinic, drug!.id, JSON.stringify([{ medicine: "Sample" }])]);
     await t.as(owner, "insert into public.medications (clinic_id, name) values ($1, 'Sample')", [clinic]);
     await t.as(owner, "select public.save_prescription_set($1, 'Sample', $2)", [clinic, JSON.stringify([{ medicine: "Sample" }])]);
+    const [bill, receipt] = [randomUUID(), randomUUID()];
+    const amount = JSON.stringify([{ invoice_id: bill, amount_minor: 100 }]);
+    await t.as(owner, "select public.save_invoice($1, $2, 0, $3, null, null, $4, 0, '', '', true)", [clinic, bill, patient, JSON.stringify([{ service_id: null, description: "Sample", quantity: 1, unit_price_minor: 100 }])]);
+    await t.as(owner, "select public.record_payment($1, $2, $3, 'cash', '', $4)", [clinic, receipt, patient, amount]);
+    await t.as(owner, "select public.record_refund($1, gen_random_uuid(), $2, 'cash', '', 'Sample', $3)", [clinic, receipt, amount]);
     await t.invite(owner, clinic, `pending-${clinic}@example.test`, await t.roleId("doctor"));
   }
   const memberA = await t.addMember(ownerA, clinicA, both, "both@example.test", "receptionist");

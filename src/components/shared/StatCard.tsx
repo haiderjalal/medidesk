@@ -6,7 +6,8 @@ import type { IconComponent } from "@/config/specialties";
 
 interface StatCardProps {
   label: string;
-  value: number;
+  /** Text for amounts of money. */
+  value: number | string;
   detail: string;
   icon: IconComponent;
   accent: string;
@@ -24,7 +25,7 @@ export function StatCard({ label, value, detail, icon, accent, href }: StatCardP
         <p className="font-medium text-muted">{label}</p>
         <AccentIcon icon={icon} accent={accent} className="size-9 transition-transform sm:size-10 duration-200 group-hover:scale-110" />
       </div>
-      <p className="mt-1 font-heading text-3xl font-extrabold">{value}</p>
+      <p className="mt-1 font-heading text-3xl font-extrabold data-money:text-xl sm:data-money:text-2xl" data-money={typeof value === "string" ? "" : undefined}>{value}</p>
       <p className="mt-1 text-xs text-muted">{detail}</p>
     </Link>
   );
