@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import type { ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
@@ -11,14 +10,12 @@ import { extendSubscriptionSchema } from "@/features/platform-admin/schemas/plat
 import { useActionForm } from "@/hooks/useActionForm";
 
 export function ExtendSubscriptionForm({ clinicId }: { clinicId: string }): ReactElement {
-  const router = useRouter();
   const { form, submit, isPending, formError } = useActionForm({
     schema: extendSubscriptionSchema,
     defaultValues: { clinicId, expiresOn: "", reason: "" },
     action: extendSubscriptionAction,
     onSuccess: () => {
       form.reset();
-      router.refresh();
     },
   });
   const { errors } = form.formState;

@@ -11,7 +11,10 @@ interface ActionRunner {
   error: string | null;
 }
 
-/** For buttons and selects that call an action without a form. */
+/**
+ * For buttons and selects that call an action without a form. An action that revalidates a path
+ * already returns the updated page, so the page is loaded again only when something went wrong.
+ */
 export function useActionRunner(): ActionRunner {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -21,7 +24,7 @@ export function useActionRunner(): ActionRunner {
       try {
         const result = await action();
         setError(result.success ? null : result.message);
-        if (result.success) onSuccess?.();
+        if (result.success) return onSuccess?.();
       } catch {
         setError("Could not reach the server. Check your connection and try again.");
       }

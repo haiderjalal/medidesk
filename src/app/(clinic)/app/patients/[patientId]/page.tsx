@@ -19,7 +19,7 @@ import { IdentifierValue } from "@/features/patients/components/IdentifierValue"
 import { PatientStatusActions } from "@/features/patients/components/PatientStatusActions";
 import { RemoveItemButton } from "@/features/patients/components/RemoveItemButton";
 import { IDENTIFIER_LABELS } from "@/features/patients/labels";
-import { getPatient, listConsents, listContacts, listIdentifiers } from "@/features/patients/repositories/patient.repository";
+import { getPatientWith, listConsents, listContacts, listIdentifiers } from "@/features/patients/repositories/patient.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic } from "@/lib/auth/guards";
 import { formatCalendarDate, formatDate } from "@/lib/dates/format";
@@ -33,16 +33,17 @@ const LATEST = { page: 1, pageSize: 5 };
 export default async function PatientPage({ params }: { params: Promise<{ patientId: string }> }): Promise<ReactElement> {
   const clinic = await requirePageClinic();
   if (!clinic.permissions.has("patients.read")) return <NoAccess />;
-  const patient = await getPatient(clinic.id, (await params).patientId);
-  if (!patient) notFound();
+  const { patientId } = await params;
   const canSeeAppointments = clinic.permissions.has("appointments.read");
-  const [contacts, identifiers, consents, names, appointments] = await Promise.all([
-    listContacts(clinic.id, patient.id),
-    listIdentifiers(clinic.id, patient.id),
-    listConsents(clinic.id, patient.id, LATEST),
+  const found = await getPatientWith(clinic.id, patientId, () => Promise.all([
+    listContacts(clinic.id, patientId),
+    listIdentifiers(clinic.id, patientId),
+    listConsents(clinic.id, patientId, LATEST),
     getPeopleNames(clinic.id),
-    canSeeAppointments ? listPatientAppointments(clinic.id, patient.id, LATEST) : { items: [], total: 0 },
-  ]);
+    canSeeAppointments ? listPatientAppointments(clinic.id, patientId, LATEST) : { items: [], total: 0 },
+  ]));
+  if (!found) notFound();
+  const { patient, records: [contacts, identifiers, consents, names, appointments] } = found;
   const canEdit = clinic.permissions.has("patients.update");
   const reference = { clinicId: clinic.id, patientId: patient.id };
   const linkToRest = (total: number, tab: string) => (total > LATEST.pageSize ? <Link className="link mt-3 inline-block py-1" href={`/app/patients/${patient.id}/${tab}`}>See all {total}</Link> : null);

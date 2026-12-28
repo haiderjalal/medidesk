@@ -37,8 +37,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       },
     },
   });
-  const { data, error } = await supabase.auth.getUser();
-  const isIdle = data.user !== null && isSessionIdle(request.cookies.get(ACTIVITY_COOKIE)?.value);
+  // Checks the token's signature here, without a network call. Pages and actions still ask Supabase, which also knows about ended sessions.
+  const { data, error } = await supabase.auth.getClaims();
+  const isIdle = data !== null && isSessionIdle(request.cookies.get(ACTIVITY_COOKIE)?.value);
   if (isIdle) {
     await supabase.auth.signOut({ scope: "local" });
     // Also drop the cookies ourselves, in case Supabase could not be reached.
@@ -53,7 +54,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   const needsUser = SIGNED_IN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   // When Supabase does not answer, the person is not signed out. The page checks again and shows an error.
-  const isSignedOut = !data.user && !isAuthRetryableFetchError(error);
+  const isSignedOut = !data && !isAuthRetryableFetchError(error);
   if ((isSignedOut || isIdle) && needsUser) {
     const target = isIdle ? "/login?reason=idle" : `/login?next=${encodeURIComponent(pathname)}`;
     const redirect = NextResponse.redirect(new URL(target, request.url));

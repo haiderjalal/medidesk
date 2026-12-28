@@ -61,6 +61,7 @@ export async function saveSetAction(input: unknown): Promise<ActionResult> {
   return runAction("save_prescription_set", saveSetSchema, input, async (data) => {
     await requirePermission(data.clinicId, "prescriptions.create");
     await savePrescriptionSet(data.clinicId, data.name, data.items);
+    refreshClinic();
     return undefined;
   });
 }
@@ -69,6 +70,7 @@ export async function addMedicineAction(input: unknown): Promise<ActionResult> {
   return runAction("add_medicine", medicineSchema, input, async (data) => {
     await requirePermission(data.clinicId, "prescriptions.create");
     await addMedicine(data);
+    refreshClinic();
     return undefined;
   });
 }
@@ -77,6 +79,7 @@ export async function setMedicineActiveAction(input: unknown): Promise<ActionRes
   return runAction("set_medicine_active", listEntrySchema, input, async (data) => {
     await requirePermission(data.clinicId, "prescriptions.create");
     await setListEntryActive("medications", data.clinicId, data.id, data.active);
+    refreshClinic();
     return undefined;
   });
 }
@@ -85,6 +88,7 @@ export async function setPrescriptionSetActiveAction(input: unknown): Promise<Ac
   return runAction("set_prescription_set_active", listEntrySchema, input, async (data) => {
     await requirePermission(data.clinicId, "prescriptions.create");
     await setListEntryActive("prescription_templates", data.clinicId, data.id, data.active);
+    refreshClinic();
     return undefined;
   });
 }

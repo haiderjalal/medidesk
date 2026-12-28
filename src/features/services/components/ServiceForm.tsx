@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type ReactElement } from "react";
 import { useWatch } from "react-hook-form";
 
@@ -17,7 +16,6 @@ interface ServiceFormProps {
 }
 
 export function ServiceForm({ values, doctors }: ServiceFormProps): ReactElement {
-  const router = useRouter();
   const [isSaved, setIsSaved] = useState(false);
   const { form, submit, isPending, formError } = useActionForm({
     schema: serviceSchema,
@@ -26,7 +24,6 @@ export function ServiceForm({ values, doctors }: ServiceFormProps): ReactElement
     onSuccess: () => {
       if (!values.serviceId) form.reset();
       setIsSaved(true);
-      router.refresh();
     },
   });
   const { errors } = form.formState;

@@ -8,7 +8,7 @@ import { proxy } from "@/proxy";
 
 const auth = vi.hoisted(() => ({ user: { id: "u" } as { id: string } | null, signOut: vi.fn() }));
 vi.mock("@supabase/ssr", () => ({
-  createServerClient: () => ({ auth: { getUser: async () => ({ data: { user: auth.user } }), signOut: auth.signOut } }),
+  createServerClient: () => ({ auth: { getClaims: async () => ({ data: auth.user && { claims: { sub: auth.user.id } }, error: null }), signOut: auth.signOut } }),
 }));
 
 beforeEach(() => {

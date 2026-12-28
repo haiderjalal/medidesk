@@ -22,8 +22,8 @@ export async function listOpenSlotsAction(input: unknown): Promise<ActionResult<
 
 export async function bookAppointmentAction(input: unknown): Promise<ActionResult<BookingResult>> {
   return runAction("book_appointment", bookAppointmentSchema, input, async (data) => {
-    await requirePermission(data.clinicId, "appointments.create");
-    await enforceUserLimit("book_appointment");
+    const { userId } = await requirePermission(data.clinicId, "appointments.create");
+    await enforceUserLimit("book_appointment", userId);
     const result = await createBooking(data);
     refreshSchedules();
     return result;

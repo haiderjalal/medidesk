@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import type { ReactElement } from "react";
 
 import { Notice } from "@/components/shared/Notice";
@@ -11,7 +10,6 @@ import { medicineSchema } from "@/features/prescriptions/schemas/prescriptionSch
 import { useActionForm } from "@/hooks/useActionForm";
 
 export function MedicineForm({ clinicId }: { clinicId: string }): ReactElement {
-  const router = useRouter();
   const { form, submit, isPending, formError } = useActionForm({
     schema: medicineSchema,
     defaultValues: { clinicId, name: "", strength: "" },
@@ -19,7 +17,6 @@ export function MedicineForm({ clinicId }: { clinicId: string }): ReactElement {
     onSuccess: () => {
       form.reset();
       form.setFocus("name");
-      router.refresh();
     },
   });
   const { errors, isSubmitSuccessful } = form.formState;

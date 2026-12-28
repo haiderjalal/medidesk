@@ -19,8 +19,8 @@ const refreshPatient = (patientId: string) => revalidatePath(`/app/patients/${pa
 /** A server action, so that names and numbers never appear in an address or a request log. */
 export async function searchPatientsAction(input: unknown): Promise<ActionResult<{ patients: PatientSummary[]; total: number }>> {
   return runAction("search_patients", searchPatientsSchema, input, async (data) => {
-    await requirePermission(data.clinicId, "patients.read");
-    await enforceUserLimit("search_patients");
+    const { userId } = await requirePermission(data.clinicId, "patients.read");
+    await enforceUserLimit("search_patients", userId);
     return searchPatients(data);
   });
 }
@@ -90,8 +90,8 @@ export async function removeIdentifierAction(input: unknown): Promise<ActionResu
 
 export async function revealIdentifierAction(input: unknown): Promise<ActionResult<string>> {
   return runAction("reveal_patient_identifier", patientItemSchema, input, async ({ clinicId, itemId }) => {
-    await requirePermission(clinicId, "patients.read");
-    await enforceUserLimit("reveal_identifier");
+    const { userId } = await requirePermission(clinicId, "patients.read");
+    await enforceUserLimit("reveal_identifier", userId);
     return revealIdentifier(clinicId, itemId);
   });
 }

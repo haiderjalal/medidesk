@@ -12,7 +12,7 @@ import { ArchiveDocumentButton } from "@/features/patients/components/ArchiveDoc
 import { DocumentUploadForm } from "@/features/patients/components/DocumentUploadForm";
 import { DOCUMENT_LABELS } from "@/features/patients/labels";
 import { listDocuments } from "@/features/patients/repositories/document.repository";
-import { getPatient } from "@/features/patients/repositories/patient.repository";
+import { getPatientWith } from "@/features/patients/repositories/patient.repository";
 import { getPeopleNames } from "@/features/staff/repositories/people.repository";
 import { requirePageClinic } from "@/lib/auth/guards";
 import { formatDate } from "@/lib/dates/format";
@@ -32,13 +32,14 @@ const formatSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math
 export default async function DocumentsPage({ params, searchParams }: DocumentsPageProps): Promise<ReactElement> {
   const clinic = await requirePageClinic();
   if (!clinic.permissions.has("patients.read") || !clinic.permissions.has("documents.read")) return <NoAccess />;
-  const patient = await getPatient(clinic.id, (await params).patientId);
-  if (!patient) notFound();
+  const { patientId } = await params;
   const query = await searchParams;
   const archived = query.show === "archived";
   const page = parsePage(query.page);
-  const [documents, names] = await Promise.all([listDocuments(clinic.id, patient.id, { page, pageSize: PAGE_SIZE, archived }), getPeopleNames(clinic.id)]);
-  const basePath = `/app/patients/${patient.id}/documents`;
+  const found = await getPatientWith(clinic.id, patientId, () => Promise.all([listDocuments(clinic.id, patientId, { page, pageSize: PAGE_SIZE, archived }), getPeopleNames(clinic.id)]));
+  if (!found) notFound();
+  const { records: [documents, names] } = found;
+  const basePath = `/app/patients/${patientId}/documents`;
   const canEdit = clinic.permissions.has("documents.create");
   const list = (
     <ul className="divide-y divide-line">
@@ -47,12 +48,12 @@ export default async function DocumentsPage({ params, searchParams }: DocumentsP
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-2">
               {/* Not a Link: prefetching would open, and log, every document in the list. */}
-              <a className="link break-words" href={`/app/patients/${patient.id}/documents/${document.id}`} target="_blank" rel="noreferrer">{document.title}<span className="sr-only"> (opens in a new tab)</span></a>
+              <a className="link break-words" href={`/app/patients/${patientId}/documents/${document.id}`} target="_blank" rel="noreferrer">{document.title}<span className="sr-only"> (opens in a new tab)</span></a>
               <StatusBadge tone="neutral" label={DOCUMENT_LABELS[document.category]} />
             </p>
             <p className="text-xs break-all text-muted">{document.file_name}, {formatSize(document.size_bytes)}. {names.get(document.uploaded_by) ?? "Former member"}, {formatDate(document.created_at, clinic.timezone)}</p>
           </div>
-          {canEdit ? <ArchiveDocumentButton title={document.title} document={{ clinicId: clinic.id, patientId: patient.id, documentId: document.id, archived: document.archived }} /> : null}
+          {canEdit ? <ArchiveDocumentButton title={document.title} document={{ clinicId: clinic.id, patientId: patientId, documentId: document.id, archived: document.archived }} /> : null}
         </li>
       ))}
     </ul>
@@ -63,7 +64,7 @@ export default async function DocumentsPage({ params, searchParams }: DocumentsP
         {documents.items.length === 0 ? <p className="text-muted">{archived ? "No archived documents here." : "No documents here."}</p> : list}
       </Card>
       <Pagination basePath={basePath} params={archived ? { show: "archived" } : undefined} page={page} pageSize={PAGE_SIZE} total={documents.total} />
-      {canEdit ? <Card title="Upload a document" icon={Upload} accent="var(--color-teal)"><DocumentUploadForm clinicId={clinic.id} patientId={patient.id} /></Card> : null}
+      {canEdit ? <Card title="Upload a document" icon={Upload} accent="var(--color-teal)"><DocumentUploadForm clinicId={clinic.id} patientId={patientId} /></Card> : null}
     </div>
   );
 }

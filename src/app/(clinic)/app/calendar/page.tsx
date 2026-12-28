@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, CalendarPlus } from "lucide-react"
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactElement } from "react";
+import { z } from "zod";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NoAccess } from "@/components/shared/StateMessage";
@@ -40,16 +41,21 @@ function getPeriod(view: View, date: string): { days: string[]; previous: string
 export default async function CalendarPage({ searchParams }: { searchParams: SearchParams }): Promise<ReactElement> {
   const clinic = await requirePageClinic();
   if (!clinic.permissions.has("appointments.read")) return <NoAccess />;
-  const [params, people, names] = await Promise.all([searchParams, listClinicPeople(clinic.id), getPeopleNames(clinic.id)]);
+  const params = await searchParams;
   const today = getToday(clinic.timezone);
   const requestedDate = firstValue(params.date);
   const requestedView = firstValue(params.view);
   const date = isCalendarDay(requestedDate) ? requestedDate : today;
   const view = VIEWS.find(([key]) => key === requestedView)?.[0] ?? "day";
-  const doctors = people.filter((person) => person.is_active_doctor);
-  const doctorId = doctors.find(({ user_id }) => user_id === firstValue(params.doctor))?.user_id;
   const { days, previous, next, title } = getPeriod(view, date);
-  const appointments = await listAppointments(clinic.id, { from: startOfDay(days[0]!, clinic.timezone), to: startOfDay(addDays(days.at(-1)!, 1), clinic.timezone), doctorId });
+  const loadAppointments = (forDoctor?: string) =>
+    listAppointments(clinic.id, { from: startOfDay(days[0]!, clinic.timezone), to: startOfDay(addDays(days.at(-1)!, 1), clinic.timezone), doctorId: forDoctor });
+  const requestedDoctor = z.uuid().safeParse(firstValue(params.doctor)).data;
+  const [people, names, requestedAppointments] = await Promise.all([listClinicPeople(clinic.id), getPeopleNames(clinic.id), loadAppointments(requestedDoctor)]);
+  const doctors = people.filter((person) => person.is_active_doctor);
+  const doctorId = doctors.find(({ user_id }) => user_id === requestedDoctor)?.user_id;
+  // An address can name someone who is no longer a doctor here. Then the whole clinic is shown.
+  const appointments = doctorId === requestedDoctor ? requestedAppointments : await loadAppointments();
 
   const hrefFor = (change: { view?: View; date?: string; doctor?: string | null }) => {
     const doctor = change.doctor === undefined ? doctorId : change.doctor;
