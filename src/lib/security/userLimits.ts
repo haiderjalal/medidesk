@@ -8,6 +8,7 @@ const LIMITS = {
   reveal_identifier: { limit: 30, windowSeconds: 600 },
   upload_document: { limit: 60, windowSeconds: 600 },
   book_appointment: { limit: 60, windowSeconds: 600 },
+  start_export: { limit: 5, windowSeconds: 3600 },
   invite_patient: { limit: 60, windowSeconds: 600 },
   book_my_appointment: { limit: 10, windowSeconds: 3600 },
   accept_portal_invitation: { limit: 15, windowSeconds: 3600 },

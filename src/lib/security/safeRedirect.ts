@@ -4,7 +4,9 @@ export function safeRedirectPath(value: string | null | undefined): string | nul
   const base = "http://internal.invalid";
   try {
     const url = new URL(value, base);
-    return url.origin === base ? `${url.pathname}${url.search}` : null;
+    // "/.//evil.com" resolves to "//evil.com", which a browser reads as another site.
+    if (url.origin !== base || url.pathname.startsWith("//")) return null;
+    return `${url.pathname}${url.search}`;
   } catch {
     return null;
   }

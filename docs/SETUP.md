@@ -31,6 +31,9 @@ Apply the files in `supabase/migrations` in name order, using **one** of these m
 21. `20261229002100_more_reports.sql`
 22. `20261229002200_plans.sql`
 23. `20261229002300_support.sql`
+24. `20261229002400_clinic_export.sql`
+25. `20261229002500_health.sql` (without it, `/api/health` always answers 503)
+26. `20261229002600_faster_payments.sql` (speed only: the app also works without it)
 
 Apply migrations **before** deploying the code that uses them. Migration 8 also creates the private storage bucket `patient-documents` and its access rules. Check under Storage that the bucket exists and is not public.
 
@@ -106,6 +109,10 @@ If someone loses their only authenticator, confirm who they are first, then remo
 `npm test` applies the migrations to an in-process PostgreSQL (PGlite) with a small stand-in for Supabase's roles, default grants and `auth.uid()`. It runs without Docker or a network.
 
 It does not cover Supabase Auth, PostgREST query syntax, Storage, or true simultaneous connections. Those need a run against a real development project.
+
+`npm run test:e2e` runs the main journeys in Chrome. Run `npm run build` first. It starts the real app and a stand-in for Supabase that runs the real migrations, so it needs no project or keys. The stand-in handles one request at a time.
+
+Checks that need a real test project are in [RUNBOOKS.md](RUNBOOKS.md#7-checks-that-need-a-separate-test-project).
 
 ## Response times and tracing
 

@@ -4,6 +4,7 @@ import type { PermissionKey } from "@/lib/permissions/keys";
 interface ClinicNavItem extends NavItem {
   /** Any one of them is enough. */
   permission?: PermissionKey | PermissionKey[];
+  isOwnerOnly?: boolean;
 }
 
 /** Lists only pages that exist. Add an entry when its page ships. */
@@ -34,6 +35,7 @@ const CLINIC_NAV: ClinicNavItem[] = [
   { href: "/app/settings/support", label: "Help and support", icon: "support", group: "MediDesk", permission: ["clinic.settings.manage", "staff.manage"] },
   { href: "/app/settings/audit-log", label: "Audit log", icon: "audit", group: "Security", permission: "audit.read" },
   { href: "/app/settings/access-log", label: "Record access", icon: "access", group: "Security", permission: "audit.read" },
+  { href: "/app/settings/export", label: "Export records", icon: "export", group: "Security", isOwnerOnly: true },
 ];
 
 export function getPortalNav(accountId: string, hasOthers: boolean): NavItem[] {
@@ -55,6 +57,6 @@ export const PLATFORM_NAV: NavItem[] = [
   { href: "/platform/payments", label: "Payments", icon: "payments", group: "Money" },
 ];
 
-export function getClinicNav(permissions: ReadonlySet<PermissionKey>): NavItem[] {
-  return CLINIC_NAV.filter(({ permission }) => !permission || [permission].flat().some((key) => permissions.has(key))).map(({ href, label, icon, group }) => ({ href, label, icon, group }));
+export function getClinicNav(permissions: ReadonlySet<PermissionKey>, isOwner: boolean): NavItem[] {
+  return CLINIC_NAV.filter(({ permission, isOwnerOnly }) => (isOwner || !isOwnerOnly) && (!permission || [permission].flat().some((key) => permissions.has(key)))).map(({ href, label, icon, group }) => ({ href, label, icon, group }));
 }

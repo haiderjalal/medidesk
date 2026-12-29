@@ -14,7 +14,7 @@ export default async function ClinicLayout({ children }: { children: ReactNode }
       subtitle={clinic.roleName}
       userEmail={user.email}
       timezone={clinic.timezone}
-      navItems={getClinicNav(clinic.permissions)}
+      navItems={getClinicNav(clinic.permissions, clinic.roleKey === "clinic_owner")}
       banner={
         clinic.isWritable ? null : (
           <p role="status" className="flex items-center gap-2.5 border-b border-warning/40 print:hidden bg-warning-soft px-4 py-3 font-medium text-warning-text sm:px-6">
