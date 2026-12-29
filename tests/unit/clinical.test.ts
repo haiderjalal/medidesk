@@ -30,14 +30,19 @@ describe("notes", () => {
       { key: "a", description: " Asthma ", code: "", status: "confirmed" as const },
       { key: "b", description: "", code: "J45", status: "provisional" as const },
       { key: "c", description: "", code: "", status: "provisional" as const },
+    ], answers: { q1: "Yes" }, procedures: [
+      { key: "p", name: " Dressing ", site: "", performed_by: "", outcome: "" },
+      { key: "q", name: "", site: "Left hand", performed_by: "", outcome: "" },
+      { key: "r", name: "", site: "", performed_by: "", outcome: "" },
     ] };
-    expect(toContent(draft)).toEqual({ note: NOTE, vitals: { weight: 70 }, diagnoses: [{ description: "Asthma", code: "", status: "confirmed" }] });
+    expect(toContent(draft)).toEqual({ note: NOTE, vitals: { weight: 70 }, diagnoses: [{ description: "Asthma", code: "", status: "confirmed" }], answers: { q1: "Yes" }, procedures: [{ name: "Dressing", site: "", performed_by: "", outcome: "" }] });
+    expect(Object.keys(findProblems(draft).procedures)).toEqual(["q"]);
     expect(Object.keys(findProblems(draft).diagnoses)).toEqual(["b"]);
     expect(hasProblems(findProblems(toDraft(toContent(draft))))).toBe(false);
   });
 
   it("are checked again on the server", () => {
-    const content = { note: { ...NOTE, plan: "Re\u0000st" }, vitals: { pulse: 70 }, diagnoses: [] };
+    const content = { note: { ...NOTE, plan: "Re\u0000st" }, vitals: { pulse: 70 }, diagnoses: [], answers: {}, procedures: [] };
     const base = { clinicId: id, consultationId: id, revision: 1 };
     expect(saveNoteSchema.parse({ ...base, content }).content.note.plan).toBe("Rest");
     expect(saveNoteSchema.safeParse({ ...base, content: { ...content, vitals: { pulse: 5000 } } }).success).toBe(false);

@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { storedNoteSchema, type NoteContent } from "@/features/consultations/schemas/consultationSchemas";
+import { noteTemplateSchema, storedNoteSchema, type NoteContent } from "@/features/consultations/schemas/consultationSchemas";
 import { fromDatabaseError } from "@/lib/errors";
 import { readPage, toRange, type PageOf, type PageRequest } from "@/lib/paging";
 import { createUserClient } from "@/lib/supabase/server";
@@ -30,6 +30,7 @@ const consultationSchema = z.object({
   completed_at: z.string().nullable(),
   cancelled_reason: z.string().nullable(),
   revision: z.number(),
+  template: noteTemplateSchema,
   draft: storedNoteSchema,
   /** Newest first. Empty until signed. */
   versions: z.array(versionSchema),
@@ -97,6 +98,10 @@ export async function saveNote(input: { clinicId: string; consultationId: string
   return z.number().parse(await call("save_consultation_draft", {
     p_clinic_id: input.clinicId, p_consultation_id: input.consultationId, p_revision: input.revision, p_content: input.content,
   }));
+}
+
+export async function chooseTemplate(input: { clinicId: string; consultationId: string; revision: number; templateId: string }): Promise<void> {
+  await call("set_consultation_template", { p_clinic_id: input.clinicId, p_consultation_id: input.consultationId, p_revision: input.revision, p_template_id: input.templateId });
 }
 
 export async function signNote(clinicId: string, id: string, revision: number): Promise<void> {

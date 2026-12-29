@@ -2,7 +2,8 @@ import type { NavItem } from "@/components/layout/NavLinks";
 import type { PermissionKey } from "@/lib/permissions/keys";
 
 interface ClinicNavItem extends NavItem {
-  permission?: PermissionKey;
+  /** Any one of them is enough. */
+  permission?: PermissionKey | PermissionKey[];
 }
 
 /** Lists only pages that exist. Add an entry when its page ships. */
@@ -26,8 +27,11 @@ const CLINIC_NAV: ClinicNavItem[] = [
   { href: "/app/availability", label: "Working hours", icon: "hours", group: "Clinic" },
   { href: "/app/medicines", label: "Medicines", icon: "medicines", group: "Clinic", permission: "prescriptions.read" },
   { href: "/app/intake-forms", label: "Intake forms", icon: "forms", group: "Clinic", permission: "templates.manage" },
+  { href: "/app/clinical-templates", label: "Note templates", icon: "templates", group: "Clinic", permission: "templates.manage" },
   { href: "/app/specialties", label: "Specialties", icon: "specialties", group: "Clinic" },
   { href: "/app/settings/roles", label: "Roles", icon: "roles", group: "Team", permission: "staff.manage" },
+  { href: "/app/settings/subscription", label: "Subscription", icon: "subscription", group: "MediDesk", permission: ["clinic.settings.manage", "staff.manage"] },
+  { href: "/app/settings/support", label: "Help and support", icon: "support", group: "MediDesk", permission: ["clinic.settings.manage", "staff.manage"] },
   { href: "/app/settings/audit-log", label: "Audit log", icon: "audit", group: "Security", permission: "audit.read" },
   { href: "/app/settings/access-log", label: "Record access", icon: "access", group: "Security", permission: "audit.read" },
 ];
@@ -43,8 +47,14 @@ export function getPortalNav(accountId: string, hasOthers: boolean): NavItem[] {
   ];
 }
 
-export const PLATFORM_NAV: NavItem[] = [{ href: "/platform/clinics", label: "Clinics", icon: "clinics", group: "Platform" }];
+export const PLATFORM_NAV: NavItem[] = [
+  { href: "/platform", label: "Overview", icon: "dashboard", group: "Platform" },
+  { href: "/platform/clinics", label: "Clinics", icon: "clinics", group: "Platform" },
+  { href: "/platform/support", label: "Support", icon: "support", group: "Platform" },
+  { href: "/platform/plans", label: "Plans", icon: "plans", group: "Money" },
+  { href: "/platform/payments", label: "Payments", icon: "payments", group: "Money" },
+];
 
 export function getClinicNav(permissions: ReadonlySet<PermissionKey>): NavItem[] {
-  return CLINIC_NAV.filter(({ permission }) => !permission || permissions.has(permission)).map(({ href, label, icon, group }) => ({ href, label, icon, group }));
+  return CLINIC_NAV.filter(({ permission }) => !permission || [permission].flat().some((key) => permissions.has(key))).map(({ href, label, icon, group }) => ({ href, label, icon, group }));
 }

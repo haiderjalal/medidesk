@@ -18,6 +18,7 @@ const SEALED_TABLES = [
   "invoices", "invoice_items", "payments", "refunds", "payment_allocations", "financial_transactions",
   "clinical_notes", "clinical_note_versions", "vitals", "diagnoses", "prescriptions", "prescription_items",
   "portal_invitations", "patient_portal_accounts", "portal_shares", "intake_responses",
+  "clinical_procedures", "subscription_payments", "support_requests", "support_messages", "support_access_grants",
 ];
 
 let t: TestDatabase;
@@ -58,7 +59,7 @@ beforeAll(async () => {
     await t.as(owner, "select public.add_walk_in($1, $2, $3, false)", [clinic, patient, owner]);
     await t.as(owner, "select public.log_medical_history_view($1, $2)", [clinic, patient]);
     const [visit] = await t.as<{ id: string }>(owner, "select public.start_consultation($1, $2, null) as id", [clinic, patient]);
-    await t.as(owner, "select public.save_consultation_draft($1, $2, 1, $3)", [clinic, visit!.id, JSON.stringify({ note: { plan: "Rest" }, vitals: { pulse: 70 }, diagnoses: [{ description: "Sample", status: "confirmed" }] })]);
+    await t.as(owner, "select public.save_consultation_draft($1, $2, 1, $3)", [clinic, visit!.id, JSON.stringify({ note: { plan: "Rest" }, procedures: [{ name: "Sample" }], vitals: { pulse: 70 }, diagnoses: [{ description: "Sample", status: "confirmed" }] })]);
     await t.as(owner, "select public.sign_clinical_note($1, $2, 2)", [clinic, visit!.id]);
     await t.as(owner, "select public.set_portal_share($1, 'consultation', $2, true)", [clinic, visit!.id]);
     const portalToken = randomUUID();
@@ -76,6 +77,11 @@ beforeAll(async () => {
     await t.as(owner, "select public.save_invoice($1, $2, 0, $3, null, null, $4, 0, '', '', true)", [clinic, bill, patient, JSON.stringify([{ service_id: null, description: "Sample", quantity: 1, unit_price_minor: 100 }])]);
     await t.as(owner, "select public.record_payment($1, $2, $3, 'cash', '', $4)", [clinic, receipt, patient, amount]);
     await t.as(owner, "select public.record_refund($1, gen_random_uuid(), $2, 'cash', '', 'Sample', $3)", [clinic, receipt, amount]);
+    await t.as(owner, "select public.save_clinical_template($1, null, 'Sample', id, $2) from public.medical_specialties limit 1", [clinic, JSON.stringify([{ id: "q1", label: "Sample", type: "short", required: false, options: [] }])]);
+    await t.as(owner, "select public.create_support_request($1, gen_random_uuid(), 'question', 'Sample', 'Sample')", [clinic]);
+    await t.as(admin, "select public.platform_request_access($1, 'Sample', 1)", [clinic]);
+    const [plan] = await t.as<{ id: string }>(admin, "select public.platform_save_plan(null, $1, 100, 'month', null, null, null, true) as id", [`Plan ${clinic}`]);
+    await t.as(admin, "select public.platform_set_plan($1, $2, now() + interval '1 month', gen_random_uuid(), 100, 'cash', '', 'Sample')", [clinic, plan!.id]);
     await t.invite(owner, clinic, `pending-${clinic}@example.test`, await t.roleId("doctor"));
   }
   const memberA = await t.addMember(ownerA, clinicA, both, "both@example.test", "receptionist");
@@ -144,6 +150,12 @@ describe("clinic isolation", () => {
       await expect(t.as(user, `select 1 from public.${table}`)).rejects.toThrow(/permission denied/);
       await expect(t.as(user, `update public.${table} set clinic_id = clinic_id`)).rejects.toThrow(/permission denied/);
     }
+  });
+
+  it("shows a clinic's note templates to that clinic only, and MediDesk's to everyone", async () => {
+    const owners = async (user: string) => (await t.as<{ clinic_id: string | null }>(user, "select distinct clinic_id from public.clinical_templates order by 1")).map((row) => row.clinic_id);
+    expect(await owners(ownerA)).toEqual([clinicA, null]);
+    expect(await owners(outsider)).toEqual([null]);
   });
 
   it("shows an outsider nothing", async () => {

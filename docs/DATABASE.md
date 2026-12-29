@@ -46,8 +46,8 @@ The draft schema supplied with the spec is the starting point. Section 2 lists w
 | 16 | No safe numbering for patients, invoices and prescriptions | New `clinic_counters` |
 | 17 | Exact birth dates are often unknown | `patients.dob_is_estimated` |
 | 18 | Child patients have no guardian | `patient_contacts.is_guardian` |
-| 19 | Support requests, time-limited support access and platform settings have no tables | New `support_requests`, `support_access_grants`, `platform_settings` |
-| 20 | Usage limits have nothing to measure | New `usage_counters` |
+| 19 | Support requests, time-limited support access and platform settings have no tables | New `support_requests`, `support_messages`, `support_access_grants`. `platform_settings` was not needed |
+| 20 | Usage limits have nothing to measure | Counted from `clinic_members` and `doctor_profiles` when needed, so a counter cannot drift |
 
 ### Contradictions resolved
 
@@ -76,7 +76,7 @@ erDiagram
   clinical_notes ||--o{ clinical_note_versions : versions
   consultations ||--o{ vitals : records
   consultations ||--o{ diagnoses : records
-  consultations ||--o{ clinical_template_responses : captures
+  consultations ||--o{ clinical_procedures : records
   consultations ||--o{ prescriptions : creates
   prescriptions ||--o{ prescription_items : includes
   patients ||--o{ invoices : receives
@@ -191,19 +191,18 @@ Access key: **R** = read permission required, **F** = written only through funct
 |---|---|---|---|
 | `profiles` | One per auth user. Users read and edit their own; colleagues see name and avatar | own | 1 |
 | `platform_admins` | `user_id`, status. Changed only by migration or an existing admin | F | 1 |
-| `platform_settings` | Key and JSON value | admin | 7 |
 | `clinics` | As drafted, plus `is_public`. Unique `slug`, reserved words blocked | member | 1 |
 | `clinic_members` | As drafted. Unique `(clinic_id, user_id)`. Status: active, suspended, removed (invitations are separate). Last owner protected | R `staff.manage` | 1 |
 | `clinic_invitations` | Email, role, **hashed** token, expiry, accepted time | F | 1 |
 | `doctor_profiles` | Unique `(clinic_id, user_id)`; registration number, qualifications, specialty, signature path, public flag | R | 1 |
 | `roles`, `permissions`, `role_permissions` | System roles have null `clinic_id` and are read-only to clinics | R | 1 |
 | `member_permissions` | Per-member `grant` or `deny` | `staff.manage` | 1 |
-| `subscription_plans` | As drafted. `limits` and `features` validated by a shared schema | read all | 1 |
+| `subscription_plans` | As drafted. `limits` holds only `max_staff` and `max_doctors`; an absent one means no limit. The interval never changes, and the trial cannot be withdrawn | read all, F to write | 1, 7 |
 | `subscriptions` | As drafted. Status: trialing, active, past_due, suspended, cancelled. One current per clinic (partial unique index) | F | 1 |
 | `subscription_events` | History of subscription changes | A | 1 |
-| `usage_counters` | Clinic, metric, period, value | F | 7 |
-| `support_requests` | Clinic, subject, status, messages | R | 7 |
-| `support_access_grants` | Admin, clinic, reason, approving owner, `expires_at`, revoked time | F | 7 |
+| `subscription_payments` | What a clinic paid, recorded by an administrator. Never deleted; a mistake is cancelled with a reason | F only | 7 |
+| `support_requests`, `support_messages` | A clinic's questions and the answers. Messages are append-only | F only | 7 |
+| `support_access_grants` | One administrator, clinic, reason, hours (at most 72), the owner who decided, `expires_at`, `ended_at` | F only | 7 |
 
 ### Patients
 
@@ -251,10 +250,8 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 | `prescriptions` | Status: draft, signed, voided, discarded. Number and `issued` snapshot (doctor, clinic, patient, allergy warnings and reason) set on signing. `replaces_id`. One draft per consultation | F only | 4 |
 | `prescription_items` | Medicine, strength, dose, frequency, duration, quantity, instructions, as free text. No refills: nothing would act on them | F only | 4 |
 | `prescription_templates` | Saved sets, shared by the clinic's prescribers. Never hold patient details | `prescriptions.read`, F to create | 4 |
-| `clinical_template_categories` | Grouping | `templates.manage` | 7 |
-| `clinical_templates` | One row per version: `template_key`, `version`, `schema`. Unique `(clinic_id, template_key, version)`. Published rows are immutable | `templates.manage` | 4 |
-| `clinical_template_responses` | Exact template row used, plus answers. Comes with the template editor; until then only the built-in SOAP template exists | `consultations.*` | 7 |
-| `clinical_procedures` | Procedure, date, performer, outcome | `consultations.*` | 7 |
+| `clinical_templates` | One row per version: `template_key`, `version`, `schema`, specialty. Unique `(clinic_id, template_key, version)`. Published rows never change, apart from being archived. Starters have no clinic. Answers are in `clinical_notes.answers`, beside the exact row used | `templates.manage`, F to write | 4, 7 |
+| `clinical_procedures` | What was done during a visit, with a note. Frozen when the note is signed | F only | 7 |
 | `referrals`, `lab_requests`, `lab_results` | Listed in the spec without columns or workflow. **Needs requirements** before design | TBD | later |
 
 ### Financial

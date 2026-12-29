@@ -4,7 +4,7 @@ import { cache } from "react";
 import { z } from "zod";
 
 import { APPOINTMENT_STATUSES } from "@/features/appointments/status";
-import { storedNoteSchema } from "@/features/consultations/schemas/consultationSchemas";
+import { noteTemplateSchema, storedNoteSchema } from "@/features/consultations/schemas/consultationSchemas";
 import { createSignedDocumentUrl } from "@/features/patients/repositories/document.repository";
 import { RECORD_KINDS, RELATIONSHIPS, type AcceptPortalInput } from "@/features/portal/schemas/portalSchemas";
 import { issuedSheetSchema } from "@/features/prescriptions/repositories/prescription.repository";
@@ -40,7 +40,7 @@ export type PortalAppointment = z.infer<typeof appointmentSchema>;
 const recordSchema = z.object({ kind: z.enum(RECORD_KINDS), id: z.uuid(), title: z.string(), detail: z.string(), happened_at: z.string() });
 export type PortalRecord = z.infer<typeof recordSchema>;
 
-const consultationSchema = z.object({ id: z.uuid(), started_at: z.string(), doctor_name: z.string(), version: z.number(), signed_at: z.string(), content: storedNoteSchema });
+const consultationSchema = z.object({ id: z.uuid(), started_at: z.string(), doctor_name: z.string(), version: z.number(), signed_at: z.string(), content: storedNoteSchema, template: noteTemplateSchema });
 export type PortalConsultation = z.infer<typeof consultationSchema>;
 
 const prescriptionSchema = z.object({

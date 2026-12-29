@@ -36,7 +36,7 @@ export default async function PlatformClinicsPage({ searchParams }: { searchPara
                   <Avatar name={clinic.name} className="rounded-xl" />
                   <div className="min-w-0">
                   <Link className="link" href={`/platform/clinics/${clinic.id}`}>{clinic.name}</Link>
-                  <p className="text-xs text-muted">{[clinic.city, `registered ${formatDate(clinic.created_at, DEFAULT_TIMEZONE)}`].filter(Boolean).join(", ")}</p>
+                  <p className="text-xs text-muted">{[clinic.city, clinic.subscriptions[0]?.plan.name, `registered ${formatDate(clinic.created_at, DEFAULT_TIMEZONE)}`].filter(Boolean).join(", ")}</p>
                   </div>
                 </div>
                 <StatusBadge tone={clinic.status === "active" ? "success" : "danger"} label={clinic.status === "active" ? "Active" : "Suspended"} />

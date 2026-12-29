@@ -8,7 +8,7 @@ import { TextAreaField } from "@/components/ui/field";
 import { amendNoteAction } from "@/features/consultations/actions/consultation.actions";
 import { NoteFields } from "@/features/consultations/components/NoteFields";
 import { findProblems, hasProblems, toContent, toDraft } from "@/features/consultations/note";
-import type { NoteContent } from "@/features/consultations/schemas/consultationSchemas";
+import type { NoteContent, NoteTemplate } from "@/features/consultations/schemas/consultationSchemas";
 
 interface AmendNoteFormProps {
   clinicId: string;
@@ -16,9 +16,10 @@ interface AmendNoteFormProps {
   /** The version being corrected. */
   version: number;
   content: NoteContent;
+  template: NoteTemplate;
 }
 
-export function AmendNoteForm({ clinicId, consultationId, version, content }: AmendNoteFormProps): ReactElement {
+export function AmendNoteForm({ clinicId, consultationId, version, content, template }: AmendNoteFormProps): ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState(() => toDraft(content));
   const [reason, setReason] = useState("");
@@ -36,7 +37,7 @@ export function AmendNoteForm({ clinicId, consultationId, version, content }: Am
   return (
     <div className="space-y-6">
       <Notice tone="warning">This adds a new version. The version you signed stays in the record. A correction is not saved until you sign it.</Notice>
-      <NoteFields value={draft} onChange={setDraft} problems={problems} />
+      <NoteFields value={draft} onChange={setDraft} problems={problems} template={template} />
       <TextAreaField label="Reason for the correction" maxLength={500} value={reason} error={reasonError} onChange={(event) => setReason(event.target.value)} />
       {error ? <Notice tone="danger">{error}</Notice> : null}
       <div className="flex flex-wrap gap-2">

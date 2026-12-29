@@ -148,6 +148,23 @@ export async function requirePermission(clinicId: string, key: PermissionKey): P
   return clinic;
 }
 
+/** For the subscription and for support, which must keep working once the clinic is read-only. */
+export function isClinicContact({ permissions }: ActiveClinic): boolean {
+  return permissions.has("clinic.settings.manage") || permissions.has("staff.manage");
+}
+
+export async function requireClinicContact(clinicId: string): Promise<ActiveClinic> {
+  const clinic = await requireClinicMembership(clinicId);
+  if (!isClinicContact(clinic)) throw new AppError("FORBIDDEN");
+  return clinic;
+}
+
+export async function requireClinicOwner(clinicId: string): Promise<ActiveClinic> {
+  const clinic = await requireClinicMembership(clinicId);
+  if (clinic.roleKey !== "clinic_owner") throw new AppError("FORBIDDEN");
+  return clinic;
+}
+
 export async function requirePlatformAdmin(): Promise<AuthenticatedUser> {
   const user = await requireUser();
   if (!(await isPlatformAdmin())) throw new AppError("FORBIDDEN");

@@ -34,18 +34,24 @@ export interface DiagnosisDraft {
   status: DiagnosisStatus;
 }
 
+export type ProcedureDraft = NoteContent["procedures"][number] & { key: string };
+
 /** What is on screen. Unlike saved content, it can hold unfinished entries. */
 export interface NoteDraft {
   note: Record<NoteField, string>;
   vitals: VitalTexts;
   diagnoses: DiagnosisDraft[];
+  answers: NoteContent["answers"];
+  procedures: ProcedureDraft[];
 }
 
-export function toDraft({ note, vitals, diagnoses }: NoteContent): NoteDraft {
+export function toDraft({ note, vitals, diagnoses, answers, procedures }: NoteContent): NoteDraft {
   return {
     note,
     vitals: Object.fromEntries(VITAL_TYPES.flatMap((type) => (vitals[type] === undefined ? [] : [[type, String(vitals[type])]]))),
     diagnoses: diagnoses.map((diagnosis, index) => ({ ...diagnosis, key: `saved-${index}` })),
+    answers,
+    procedures: procedures.map((procedure, index) => ({ ...procedure, key: `saved-${index}` })),
   };
 }
 
@@ -53,18 +59,21 @@ export interface NoteProblems {
   vitals: VitalTexts;
   /** By the key of the diagnosis. */
   diagnoses: Record<string, string>;
+  procedures: Record<string, string>;
 }
 
+const isUnnamed = ({ name }: ProcedureDraft) => name.trim().length < 2;
 const isUnfinished = ({ description }: DiagnosisDraft) => description.trim().length < 2;
 
 export function findProblems(draft: NoteDraft): NoteProblems {
   return {
     vitals: readVitals(draft.vitals).problems,
     diagnoses: Object.fromEntries(draft.diagnoses.filter((diagnosis) => isUnfinished(diagnosis) && (diagnosis.description.trim() || diagnosis.code.trim())).map(({ key }) => [key, "Please name the diagnosis."])),
+    procedures: Object.fromEntries(draft.procedures.filter((procedure) => isUnnamed(procedure) && [procedure.name, procedure.site, procedure.performed_by, procedure.outcome].some((value) => value.trim())).map(({ key }) => [key, "Please name the procedure."])),
   };
 }
 
-export const hasProblems = ({ vitals, diagnoses }: NoteProblems): boolean => Object.keys(vitals).length + Object.keys(diagnoses).length > 0;
+export const hasProblems = ({ vitals, diagnoses, procedures }: NoteProblems): boolean => [vitals, diagnoses, procedures].some((problems) => Object.keys(problems).length > 0);
 
 /** Leaves out unfinished entries, so one of them never blocks saving the rest. */
 export function toContent(draft: NoteDraft): NoteContent {
@@ -72,5 +81,7 @@ export function toContent(draft: NoteDraft): NoteContent {
     note: draft.note,
     vitals: readVitals(draft.vitals).values,
     diagnoses: draft.diagnoses.filter((diagnosis) => !isUnfinished(diagnosis)).map(({ description, code, status }) => ({ description: description.trim(), code: code.trim(), status })),
+    answers: draft.answers,
+    procedures: draft.procedures.filter((procedure) => !isUnnamed(procedure)).map(({ name, site, performed_by, outcome }) => ({ name: name.trim(), site: site.trim(), performed_by: performed_by.trim(), outcome: outcome.trim() })),
   };
 }

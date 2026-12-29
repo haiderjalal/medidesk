@@ -94,6 +94,24 @@ Started at the owner's request before the MVP gate, **which is still open**: no 
 
 Decided by the owner: Q15; patients see only what staff share; anyone may ask for an appointment with a name and phone; emails go through Resend. Rules chosen while building, to be confirmed: portal links last 7 days and lock after 5 wrong answers; online requests need 2 hours' notice and reach 30 days ahead; 2 waiting requests per phone, 3 per portal patient and 100 a day per clinic; fees are not shown publicly; a repeat booking sends one confirmation; reminders go out once a day at about 6 PM in Pakistan, and are skipped if the patient was emailed in the last 20 hours; only clinical staff read intake answers.
 
+## Phase 7 status
+
+Started at the owner's request before the MVP gate, **which is still open**: no security review, end-to-end tests or restore test has been done. Tested in PGlite and with component tests, and the main screens were used in a browser against the real migrations in PGlite, with made-up data. **None of it has run against real Supabase.**
+
+| Item | State |
+|---|---|
+| Note template editor, a starter for 12 specialties | Built. **The starters were not written or reviewed by a doctor**, and the app says so. A clinic must save its own copy before using one |
+| Procedures done during a visit | Built, as part of the signed note |
+| Reports: money, visits and services, unpaid invoices, diagnoses and procedures | Built. Print or save as PDF from the browser. No spreadsheet export |
+| Plans | Built. A platform administrator enters names, prices and limits. **None exist until then, only the trial** |
+| Subscription payments | Recorded by hand. **Clinics cannot pay inside MediDesk** |
+| Limits on staff and doctors | Built, enforced by the database. Two people joining at once are held apart by a lock; PGlite uses one connection, so this **still needs a test on real PostgreSQL** |
+| Support requests | Built, answered inside MediDesk. **Nobody is emailed**, so administrators must look at the Support page |
+| Support access | Built. Settings, staff names and emails, and counts. Never patients |
+| Separate platform pages for users, usage, audit logs and settings | Not built. Staff and usage appear only in an approved support view |
+
+Decided by the owner: plans are entered by hand (Q16); a full plan blocks adding people and nothing else; support never sees patient data; starters plus an editor. Rules chosen while building, to be confirmed: only staff and doctors are limited, never patients; open invitations hold a place; a downgrade keeps everyone already there; changing a plan's limits applies at once to every clinic on it; cancelling a payment does not change the end date; access is asked for 1, 4, 24 or 72 hours and a request lapses after 7 days; 10 support requests a day per clinic; a doctor's next visit starts with the template used last; changing the template clears its answers.
+
 ## 1. State at planning time (2026-12-26)
 
 | Item | Finding |
@@ -147,7 +165,7 @@ Each has a default that applies if you approve the plan without changing it.
 | Q13 | Who approves refunds? | **Decided:** owner only |
 | Q14 | Are JazzCash and Easypaisa recorded by hand or integrated? | **Decided:** recorded by hand |
 | Q15 | How do patients prove identity when linking to the portal? | **Decided:** staff send a one-time link, and the patient then gives their birth date or phone |
-| Q16 | What are the plans, prices and limits? | None assumed; you must supply them |
+| Q16 | What are the plans, prices and limits? | **Decided:** a platform administrator enters them. None are assumed |
 | Q17 | What are the workflows for labs and referrals? | Deferred until specified |
 
 ## 3. Missing or incomplete requirements
