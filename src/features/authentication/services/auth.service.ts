@@ -1,9 +1,10 @@
 import "server-only";
 
-import { isAuthRetryableFetchError, type AuthError } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type AuthError } from "@supabase/supabase-js";
 
 import { getEnv } from "@/lib/env";
 import { AppError } from "@/lib/errors";
+import { supabaseFetch } from "@/lib/supabase/fetch";
 import { createUserClient } from "@/lib/supabase/server";
 
 function toAppError(error: AuthError): AppError {
@@ -33,6 +34,17 @@ function confirmUrl(next: string): string {
 export async function signIn(email: string, password: string): Promise<void> {
   const { error } = await (await createUserClient()).auth.signInWithPassword({ email, password });
   if (error) throw toAppError(error);
+}
+
+/** Asks for the password again. Uses a session of its own, so the person's real one and its second step are untouched. */
+export async function checkPassword(email: string, password: string): Promise<void> {
+  const env = getEnv();
+  const { auth } = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+    global: { fetch: supabaseFetch }, auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { error } = await auth.signInWithPassword({ email, password });
+  if (error) throw error.code === "invalid_credentials" ? new AppError("WRONG_PASSWORD") : toAppError(error);
+  await auth.signOut({ scope: "local" });
 }
 
 interface Registration {

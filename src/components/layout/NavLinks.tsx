@@ -1,6 +1,6 @@
 "use client";
 
-import { Armchair, BadgeCheck, CreditCard, LifeBuoy, NotebookPen, Banknote, Building2, ChartNoAxesColumn, ReceiptText, ClipboardList, ClipboardPen, Pill, CalendarCheck, CalendarDays, Clock, ContactRound, HandCoins, Eye, Hospital, CalendarClock, Globe, Mail, LayoutDashboard, MapPin, ScrollText, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { Armchair, BadgeCheck, CreditCard, Download, LifeBuoy, NotebookPen, Banknote, Building2, ChartNoAxesColumn, ReceiptText, ClipboardList, ClipboardPen, Pill, CalendarCheck, CalendarDays, Clock, ContactRound, HandCoins, Eye, Hospital, CalendarClock, Globe, Mail, LayoutDashboard, MapPin, ScrollText, ShieldCheck, Stethoscope, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Tooltip } from "radix-ui";
@@ -29,6 +29,7 @@ const ICONS = {
   locations: MapPin,
   specialties: Stethoscope,
   audit: ScrollText,
+  export: Download,
   clinics: Hospital,
   requests: CalendarClock,
   publicPage: Globe,

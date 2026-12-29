@@ -9,7 +9,7 @@ describe("safeRedirectPath", () => {
   it("keeps paths on this site", () => {
     expect(safeRedirectPath("/invite/abc?x=1")).toBe("/invite/abc?x=1");
   });
-  it.each(["//evil.test", "/\\evil.test", "https://evil.test", "javascript:alert(1)", "/\n/evil.test", "/\t/evil.test", "", null])("rejects %j", (value) => {
+  it.each(["//evil.test", "/\\evil.test", "https://evil.test", "javascript:alert(1)", "/\n/evil.test", "/\t/evil.test", "/.//evil.test", "/a/..//evil.test", "/%2e//evil.test", "", null])("rejects %j", (value) => {
     expect(safeRedirectPath(value)).toBeNull();
   });
 });

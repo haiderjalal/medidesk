@@ -50,6 +50,7 @@ export default async function AccountSecurityPage({ searchParams }: { searchPara
         </div>
       </AuthCard>
       <AuthCard
+        heading="h2"
         icon={MonitorSmartphone}
         title="Signed-in devices"
         footer={

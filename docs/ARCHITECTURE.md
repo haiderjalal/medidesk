@@ -291,6 +291,10 @@ A transactional outbox: business transactions insert a `notifications` row, and 
 
 Clinics pay outside MediDesk. An administrator puts a clinic on a plan until a date and records the payment (`platform_set_plan`). Limits are checked by triggers on `clinic_members` and `doctor_profiles` when someone becomes active, so every way of adding a person is covered, and again when inviting, so the person inviting is told first. Registering patients and recording care are never limited. The subscription and support pages use `requireClinicContact`, which keeps working after a subscription lapses.
 
+### Clinic export
+
+Only the owner may export, after entering their password again, up to 5 times an hour, also while the clinic is read-only. The server calls `start_clinic_export` and `read_clinic_export` with the secret key, and both check the owner again. Each kind of record is one CSV, streamed in pages of 1,000 rows, so nothing is stored. Cells that a spreadsheet could run as a formula are defused. Drafts are left out and uploaded files are only listed. Starts and downloads are audited.
+
 ### Note templates
 
 A template adds questions to the ordinary note. Saving one adds a version; a visit keeps the exact version it used, and its answers are part of the signed snapshot. Starters belong to no clinic and cannot be used until a clinic saves its own copy.
@@ -325,6 +329,7 @@ A template adds questions to the ordinary note. Saving one adds a version; a vis
 - People are signed out after 30 minutes without input (`src/config/session.ts`), with a warning 2 minutes before. The browser runs the timer, and `proxy.ts` ends idle sessions if the browser was closed. Only real input counts as activity, so screens that refresh themselves do not keep a session alive.
 - Database permission checks require a live session, so signing out takes effect there at once.
 - Logs carry IDs, codes and a correlation ID, and never names, phones, notes or request bodies.
+- `/api/health` says only whether the site and database work. A failed page logs `request_failed` with its route pattern and digest, never the address or message.
 - Audit and access logs are append-only.
 - No analytics or AI provider receives patient data.
 - Compliance is not claimed. That needs a legal review (see the plan, R3).
@@ -385,3 +390,5 @@ No FHIR server is planned for the MVP. The schema keeps the mapping possible thr
 | D18 | `proxy.ts` checks the token's signature without a network call | Ask Supabase Auth twice per page | One trip less on every request. Pages and actions still ask Supabase Auth, and the database checks that the session exists, so an ended session is still refused |
 | D19 | Emails through Resend's HTTP API | Its SDK, SMTP | One small call, no dependency |
 | D20 | Visitors are served by the server with the secret key | Grants to `anon` | The limits cannot be skipped by calling the Data API |
+| D21 | Exports are streamed, not stored | Files in a bucket with an expiry | No second copy of a clinic's records to protect or delete |
+| D22 | Browser tests use a stand-in for Supabase built on PGlite | Docker-based Supabase, a shared test project | Runs anywhere, without keys. It cannot show real simultaneity or Supabase Auth itself |

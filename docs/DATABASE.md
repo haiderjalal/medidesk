@@ -280,7 +280,7 @@ Duplicate detection returns candidates by exact phone or identifier and by trigr
 | `security_events` | Failed logins, denied access, rate limits | A; admin | 1 |
 | `rate_limits` | Key hash, window, count | server only | 1 |
 | `clinic_counters` | Clinic, kind, next value | F | 1 |
-| `data_export_jobs` | Requester, scope, status, file path, expiry | F | 8 |
+| `clinic_exports` | Who started a full export and when. No file is stored: each spreadsheet is made while it downloads, for 10 minutes after the password check | functions only (server) | 8 |
 
 ## 6. Row Level Security
 

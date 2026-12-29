@@ -1,5 +1,7 @@
 const LABELS: Record<string, string> = {
   "clinic.created": "Clinic created",
+  "clinic.export_started": "Export of all records opened",
+  "clinic.export_downloaded": "Exported file downloaded",
   "clinics.updated": "Clinic details changed",
   "clinic_locations.updated": "Location changed",
   "clinic_locations.created": "Location added",

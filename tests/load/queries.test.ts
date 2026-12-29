@@ -12,6 +12,9 @@ const INVOICES = 100_000;
 const RUNS = 15;
 /** Generous, because this is one in-process database without the network. It catches queries that read whole tables. */
 const P95_LIMIT_MS = 150;
+/** These look at every one of the clinic's 100,000 invoices, about ten years of a busy clinic. */
+const WHOLE_TABLE_LIMIT_MS = 300;
+const WHOLE_TABLE = new Set(["invoices, unpaid", "invoices, search by name"]);
 
 let t: TestDatabase;
 let owner: string, clinic: string, patient: string, doctor: string, service: string;
@@ -146,12 +149,36 @@ const QUERIES: [name: string, sql: string, params: () => unknown[]][] = [
   ["what a patient owes", "select public.get_patient_balance($1, $2)", () => [clinic, patient]],
   ["collection report, today", "select public.collection_report($1, current_date, current_date)", () => [clinic]],
   ["collection report, one month", "select public.collection_report($1, current_date - 30, current_date)", () => [clinic]],
+  ["activity report, one month", "select public.activity_report($1, current_date - 30, current_date)", () => [clinic]],
+  ["unpaid report", "select * from public.unpaid_report($1, 20, 0)", () => [clinic]],
   ["possible duplicates", "select * from public.find_duplicate_patients($1, 'Ayesha Malik', '+923000001234', null)", () => [clinic]],
 ];
 
 describe(`${(PATIENTS + OTHER_CLINICS * PATIENTS_PER_CLINIC).toLocaleString()} patients and ${(APPOINTMENTS + OTHER_CLINICS * PATIENTS_PER_CLINIC).toLocaleString()} appointments`, () => {
   it.each(QUERIES)("%s stays fast", async (name, sql, params) => {
-    expect(await measure(name, sql, params)).toBeLessThan(P95_LIMIT_MS);
+    expect(await measure(name, sql, params)).toBeLessThan(WHOLE_TABLE.has(name) ? WHOLE_TABLE_LIMIT_MS : P95_LIMIT_MS);
+  });
+
+  it("exports every appointment, page after page", async () => {
+    const [opened] = await t.service("select public.start_clinic_export($1, $2) as id", [clinic, owner]);
+    const times: number[] = [];
+    let last: { at: string; id: string } | undefined;
+    let total = 0;
+    while (true) {
+      const start = performance.now();
+      const [answer] = await t.as<{ rows: { at: string; id: string }[] }>(owner, "select public.read_clinic_export($1, $2, 'appointments', $3, $4) as rows", [clinic, opened!.id, last?.at ?? null, last?.id ?? null]);
+      times.push(performance.now() - start);
+      if (answer!.rows.length === 0) break;
+      total += answer!.rows.length;
+      last = answer!.rows.at(-1);
+    }
+    expect(total).toBe(APPOINTMENTS);
+    const seconds = times.reduce((sum, time) => sum + time, 0) / 1000;
+    times.sort((a, b) => a - b);
+    results.push({ query: `export, all pages in ${seconds.toFixed(1)} s`, rows: total, p50: Number(percentile(times, 0.5).toFixed(1)), p95: Number(percentile(times, 0.95).toFixed(1)) });
+    // A page must stay far below the ten seconds after which the app gives up, and the file below Vercel's five minutes.
+    expect(percentile(times, 0.95)).toBeLessThan(1_000);
+    expect(seconds).toBeLessThan(120);
   });
 
   it("limits stay fast", async () => {

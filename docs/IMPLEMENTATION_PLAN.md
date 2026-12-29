@@ -112,6 +112,23 @@ Started at the owner's request before the MVP gate, **which is still open**: no 
 
 Decided by the owner: plans are entered by hand (Q16); a full plan blocks adding people and nothing else; support never sees patient data; starters plus an editor. Rules chosen while building, to be confirmed: only staff and doctors are limited, never patients; open invitations hold a place; a downgrade keeps everyone already there; changing a plan's limits applies at once to every clinic on it; cancelling a payment does not change the end date; access is asked for 1, 4, 24 or 72 hours and a request lapses after 7 days; 10 support requests a day per clinic; a doctor's next visit starts with the template used last; changing the template clears its answers.
 
+## Phase 8 status
+
+Built, but **the phase is not complete and the MVP gate is still open**: both need steps outside the code. The full list is in [PRODUCTION_AUDIT.md](PRODUCTION_AUDIT.md).
+
+| Item | State |
+|---|---|
+| Data export | Built. Owner only, 16 spreadsheets, works while the clinic is read-only |
+| End-to-end tests of the main journeys | Built, one run per role, also in CI |
+| Security review | Done by the developer. **External test not done** |
+| Accessibility | Automatic checks and keyboard tests. **No test by a person using a screen reader** |
+| Load | Measured on one computer. **Not on real Supabase and Vercel** |
+| Monitoring | Health page and searchable error lines. The owner sets up the uptime service |
+| Runbooks and restore check | Written. **No restore has been done** |
+| Simultaneous actions on real PostgreSQL | Script ready, waiting for a test project |
+
+Decided by the owner: only the owner exports, and gets everything; spreadsheet files; a health page plus Vercel logs; the owner will create the test project. Rules chosen while building, to be confirmed: a password is asked again; 5 exports an hour, each open for 10 minutes; drafts are left out; uploaded files are listed, not included.
+
 ## 1. State at planning time (2026-12-26)
 
 | Item | Finding |
@@ -375,4 +392,4 @@ Test groups run in parallel where they share no state; database suites use separ
 
 ## 10. Next step
 
-Create a Supabase development project (see [SETUP.md](SETUP.md)), then test every screen from Phases 1 to 5 against it, including an upload, two people booking the same time at once, and two people taking payment for the same invoice at once. Have a doctor try a consultation and a printed prescription. Then the MVP gate.
+Work through section 1 of [PRODUCTION_AUDIT.md](PRODUCTION_AUDIT.md), starting with a separate Supabase test project.
